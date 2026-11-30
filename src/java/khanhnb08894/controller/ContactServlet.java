@@ -17,8 +17,13 @@ public class ContactServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) 
             throws ServletException, IOException {
-        // Trang Liên hệ đã được gộp vào trang Hỗ trợ khách hàng (/user/support)
-        response.sendRedirect(request.getContextPath() + "/user/support");
+        // Đã đăng nhập: dùng trang Hỗ trợ khách hàng (/user/support, có ticket).
+        // Khách vãng lai: hiện form liên hệ công khai, không cần đăng nhập.
+        if (request.getSession().getAttribute("loggedUser") != null) {
+            response.sendRedirect(request.getContextPath() + "/user/support");
+            return;
+        }
+        request.getRequestDispatcher("/views/khanhnb08894/contact.jsp").forward(request, response);
     }
 
     @Override

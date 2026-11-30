@@ -151,16 +151,17 @@
                             </li>
                         </c:if>
                         <%-- Giỏ hàng & Thông báo: luôn giữ thẻ span.badge để JS cập nhật realtime --%>
+                        <%-- Giỏ hàng: khách vãng lai cũng dùng được (giỏ tạm trong session) --%>
+                        <li class="nav-item me-2">
+                            <a class="nav-link position-relative" href="${pageContext.request.contextPath}/cart" title="Giỏ hàng">
+                                <i class="fas fa-shopping-cart fs-5"></i>
+                                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                                      style="font-size: 10px; ${sessionScope.cartCount > 0 ? '' : 'display:none;'}">
+                                    ${sessionScope.cartCount > 0 ? sessionScope.cartCount : 0}
+                                </span>
+                            </a>
+                        </li>
                         <c:if test="${not empty sessionScope.loggedUser}">
-                            <li class="nav-item me-2">
-                                <a class="nav-link position-relative" href="${pageContext.request.contextPath}/cart" title="Giỏ hàng">
-                                    <i class="fas fa-shopping-cart fs-5"></i>
-                                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
-                                          style="font-size: 10px; ${sessionScope.cartCount > 0 ? '' : 'display:none;'}">
-                                        ${sessionScope.cartCount > 0 ? sessionScope.cartCount : 0}
-                                    </span>
-                                </a>
-                            </li>
                             <li class="nav-item me-2">
                                 <a class="nav-link position-relative" href="${pageContext.request.contextPath}/user/notifications" title="Thông báo">
                                     <i class="fas fa-bell fs-5"></i>

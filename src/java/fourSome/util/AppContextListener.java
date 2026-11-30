@@ -12,16 +12,31 @@ import java.util.Enumeration;
 public class AppContextListener implements ServletContextListener {
 
     private PriceAlertJob job;
+    private java.util.concurrent.ScheduledExecutorService orderCleanupScheduler;
 
     @Override
     public void contextInitialized(ServletContextEvent sce) {
         EmailUtil.warmUp();
         job = new PriceAlertJob();
         job.start();
+        orderCleanupScheduler = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "gearzone-expired-orders");
+            t.setDaemon(true);
+            return t;
+        });
+        orderCleanupScheduler.scheduleAtFixedRate(() -> {
+            try {
+                new dungntth08581.service.OrderService().releaseExpiredOrders();
+            } catch (Exception ignored) {
+            }
+        }, 30, 60, java.util.concurrent.TimeUnit.SECONDS);
     }
 
     @Override
     public void contextDestroyed(ServletContextEvent sce) {
+        if (orderCleanupScheduler != null) {
+            orderCleanupScheduler.shutdownNow();
+        }
         if (job != null) {
             job.stop();
         }

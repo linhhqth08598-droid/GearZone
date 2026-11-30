@@ -12,19 +12,18 @@ import java.io.IOException;
 
 // CHỈ LIỆT KÊ CÁC ĐƯỜNG DẪN BẮT BUỘC KHÁCH HÀNG PHẢI ĐĂNG NHẬP
 @WebFilter(urlPatterns = {
-    "/user/*", // Hồ sơ, địa chỉ cá nhân
+    // Khách vãng lai KHÔNG cần đăng nhập (lưu tạm bằng cookie, đăng nhập thì tự gộp vào tài khoản):
+    //   /user?action=address (sổ địa chỉ), /user/wishlist, /user/price-alert, /user/order-history, /user/pc-build-history
+    "/user",   // hồ sơ, ảnh đại diện (riêng sổ địa chỉ cho khách đi qua, xem doFilter)
     "/user/notifications",
     "/user/returns",
     "/user/profile",
     "/user/support",
-    "/cart/*", // Giỏ hàng
-    "/checkout/*", // Thanh toán
+    // "/cart/*" và "/checkout/*" ĐÃ BỎ: khách vãng lai được thêm giỏ / mua ngay / đặt hàng không cần đăng nhập
+    // (CartServlet, CheckoutServlet tự xử lý khách trong session).
+    // "/order/*" cũng bỏ khỏi filter: OrderServlet tự kiểm tra - khách chỉ xem được đơn vừa đặt trong phiên này.
     "/wishlist/*", // Danh sách yêu thích
-    "/user/wishlist",
-    "/user/price-alert",
-    "/user/pc-build-history",
     "/user/review",
-    "/order/*", // Lịch sử đơn hàng
     "/return/*", // Đổi trả
     "/review/*", // Đánh giá sản phẩm
     "/support/*", // Gửi yêu cầu hỗ trợ (ticket)
@@ -41,6 +40,15 @@ public class UserAuthFilter implements Filter {
         HttpSession session = req.getSession();
 
         Users loggedUser = (Users) session.getAttribute("loggedUser"); // Hoặc Constants.SESSION_USER
+
+        // Sổ địa chỉ: khách được dùng (lưu cookie); hồ sơ / ảnh đại diện (/user?action=profile...) vẫn cần đăng nhập
+        if (loggedUser == null && "/user".equals(req.getServletPath())) {
+            String a = req.getParameter("action");
+            if ("address".equals(a) || "saveAddress".equals(a) || "setDefaultAddress".equals(a) || "deleteAddress".equals(a)) {
+                chain.doFilter(request, response);
+                return;
+            }
+        }
 
         // Nếu chưa đăng nhập mà cố tình vào các trang trên
         if (loggedUser == null) {

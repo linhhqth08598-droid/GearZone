@@ -251,11 +251,15 @@ public class AdminPurchaseDetailServlet extends HttpServlet {
                 throw new IllegalStateException("Đơn nhập đã ở trạng thái Đã nhập kho / Đã hủy nên bị khóa, không thể thêm, xóa linh kiện hay nhập Serial.");
             }
             if ("addDetail".equals(action)) {
+                int addQty = Integer.parseInt(request.getParameter("importQuantity").trim());
+                double addPrice = Double.parseDouble(request.getParameter("importUnitPrice").trim());
+                if (addQty < 1) throw new IllegalArgumentException("Số lượng nhập phải lớn hơn 0.");
+                if (addPrice < 0 || Double.isNaN(addPrice) || Double.isInfinite(addPrice)) throw new IllegalArgumentException("Đơn giá nhập không được âm.");
                 PurchaseOrderDetails detail = new PurchaseOrderDetails();
                 detail.setPoId(Integer.parseInt(poId));
                 detail.setPartId(Integer.parseInt(request.getParameter("partId")));
-                detail.setImportQuantity(Integer.parseInt(request.getParameter("importQuantity")));
-                detail.setImportUnitPrice(Double.parseDouble(request.getParameter("importUnitPrice")));
+                detail.setImportQuantity(addQty);
+                detail.setImportUnitPrice(addPrice);
 
                 if (detailDAO.insertDetail(detail)) {
                     session.setAttribute("message", "Thêm linh kiện thành công!");

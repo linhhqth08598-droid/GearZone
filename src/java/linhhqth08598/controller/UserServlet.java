@@ -41,11 +41,19 @@ public class UserServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        Users loggedUser = currentUser(request, response);
-        if (loggedUser == null) return;
-
         String action = request.getParameter("action");
         if (action == null) action = "profile";
+
+        // Khách chưa đăng nhập: chỉ dùng sổ địa chỉ tạm (cookie), các mục khác cần đăng nhập
+        if (request.getSession().getAttribute("loggedUser") == null && "address".equals(action)) {
+            request.setAttribute("addresses", fourSome.util.GuestData.addresses(request));
+            request.setAttribute("guestMode", true);
+            request.getRequestDispatcher("/views/linhhqth08598/user/address.jsp").forward(request, response);
+            return;
+        }
+
+        Users loggedUser = currentUser(request, response);
+        if (loggedUser == null) return;
 
         switch (action) {
             case "address":
@@ -63,6 +71,13 @@ public class UserServlet extends HttpServlet {
             throws ServletException, IOException {
         request.setCharacterEncoding("UTF-8");
         response.setCharacterEncoding("UTF-8");
+
+        String guestAction = request.getParameter("action");
+        if (request.getSession().getAttribute("loggedUser") == null && guestAction != null
+                && (guestAction.equals("saveAddress") || guestAction.equals("setDefaultAddress") || guestAction.equals("deleteAddress"))) {
+            guestAddressPost(request, response, guestAction);
+            return;
+        }
 
         Users loggedUser = currentUser(request, response);
         if (loggedUser == null) return;
@@ -158,6 +173,98 @@ public class UserServlet extends HttpServlet {
     }
 
     // =====================================================================
+    /** Sổ địa chỉ tạm của khách trong cookie GZ_GUEST_ADDR (tối đa 5 địa chỉ). Đăng nhập thì tự gộp vào tài khoản. */
+    private void guestAddressPost(HttpServletRequest request, HttpServletResponse response, String action) throws IOException {
+        HttpSession session = request.getSession();
+        java.util.List<ShippingAddresses> list = fourSome.util.GuestData.addresses(request);
+        Integer id = parseId(addressIdParam(request));
+        String error = null, ok = null;
+
+        switch (action) {
+            case "saveAddress": {
+                String name = request.getParameter("recipientName");
+                String phone = request.getParameter("phone");
+                String province = request.getParameter("province");
+                String ward = request.getParameter("ward");
+                String detail = request.getParameter("detailedAddress");
+                if (!fourSome.util.Validator.lengthBetween(name, 2, 100)) error = "Tên người nhận phải từ 2 đến 100 ký tự!";
+                else if (!fourSome.util.Validator.isPhoneVN(phone)) error = "Số điện thoại người nhận không hợp lệ (VD: 0912345678)!";
+                else if (!fourSome.util.Validator.lengthBetween(province, 1, 100)) error = "Vui lòng nhập Tỉnh / Thành phố!";
+                else if (!fourSome.util.Validator.lengthBetween(ward, 1, 100)) error = "Vui lòng nhập Phường / Xã!";
+                else if (!fourSome.util.Validator.lengthBetween(detail, 3, 255)) error = "Địa chỉ chi tiết phải từ 3 đến 255 ký tự!";
+                if (error != null) break;
+
+                ShippingAddresses a = new ShippingAddresses();
+                a.setRecipientName(name.trim());
+                a.setPhone(phone.trim());
+                a.setProvince(province.trim());
+                a.setWard(ward.trim());
+                a.setDetailedAddress(fourSome.util.FormatUtil.cleanAddress(detail));
+                String st = request.getParameter("streetName");
+                a.setStreetName(st == null || st.trim().isEmpty() ? null : st.trim());
+                boolean isNew = id == null;
+                boolean makeDefault = request.getParameter("isDefault") != null || (isNew && list.isEmpty());
+                a.setIsDefault(makeDefault);
+
+                if (isNew) {
+                    if (list.size() >= fourSome.util.GuestData.MAX_ADDR) {
+                        error = "Chưa đăng nhập chỉ lưu tạm tối đa " + fourSome.util.GuestData.MAX_ADDR + " địa chỉ. Hãy đăng nhập để lưu thêm!";
+                        break;
+                    }
+                    int next = 1;
+                    for (ShippingAddresses x : list) next = Math.max(next, x.getAddressId() + 1);
+                    a.setAddressId(next);
+                    list.add(a);
+                    ok = "Thêm địa chỉ thành công.";
+                } else {
+                    int idx = -1;
+                    for (int i = 0; i < list.size(); i++) if (list.get(i).getAddressId().equals(id)) idx = i;
+                    if (idx < 0) { error = "Không tìm thấy địa chỉ cần sửa!"; break; }
+                    a.setAddressId(id);
+                    if (!makeDefault) a.setIsDefault(Boolean.TRUE.equals(list.get(idx).getIsDefault()));
+                    list.set(idx, a);
+                    ok = "Cập nhật địa chỉ thành công.";
+                }
+                if (Boolean.TRUE.equals(a.getIsDefault())) {
+                    for (ShippingAddresses x : list) if (x != a) x.setIsDefault(false);
+                }
+                break;
+            }
+            case "setDefaultAddress": {
+                boolean found = false;
+                for (ShippingAddresses x : list) {
+                    boolean mine = id != null && x.getAddressId().equals(id);
+                    x.setIsDefault(mine);
+                    if (mine) found = true;
+                }
+                if (found) ok = "Đã đặt làm địa chỉ mặc định."; else error = "Không đặt được địa chỉ mặc định!";
+                break;
+            }
+            case "deleteAddress": {
+                boolean removed = id != null && list.removeIf(x -> x.getAddressId().equals(id));
+                if (removed) {
+                    boolean hasDefault = false;
+                    for (ShippingAddresses x : list) if (Boolean.TRUE.equals(x.getIsDefault())) hasDefault = true;
+                    if (!hasDefault && !list.isEmpty()) list.get(0).setIsDefault(true);
+                    ok = "Đã xóa địa chỉ.";
+                } else {
+                    error = "Không xóa được địa chỉ!";
+                }
+                break;
+            }
+            default:
+                break;
+        }
+
+        if (error == null) {
+            fourSome.util.GuestData.saveAddresses(request, response, list);
+            if (ok != null) session.setAttribute("message", ok);
+        } else {
+            session.setAttribute("error", error);
+        }
+        response.sendRedirect(request.getContextPath() + "/user?action=address");
+    }
+
     private Users currentUser(HttpServletRequest request, HttpServletResponse response) throws IOException {
         Users u = (Users) request.getSession().getAttribute("loggedUser");
         if (u == null) {

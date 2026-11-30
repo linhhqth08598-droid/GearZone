@@ -25,11 +25,19 @@ public class PcBuildHistoryServlet extends HttpServlet {
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         Users user = (Users) request.getSession().getAttribute("loggedUser");
+        List<PcBuildHistoryItem> history;
         if (user == null) {
-            response.sendRedirect(request.getContextPath() + "/auth?action=login");
-            return;
+            // Khách: cấu hình đã tạo ở trình duyệt này (mã lưu trong cookie GZ_GUEST_BLD, có chữ ký), đăng nhập thì tự gộp vào tài khoản
+            java.util.Set<Integer> ids = new java.util.LinkedHashSet<>(fourSome.util.GuestData.signedIds(request, fourSome.util.GuestData.BUILDS));
+            Object fromSession = request.getSession().getAttribute("guestBuildIds");
+            if (fromSession instanceof java.util.Collection) {
+                for (Object o : (java.util.Collection<?>) fromSession) if (o instanceof Integer) ids.add((Integer) o);
+            }
+            history = new linhhqth08598.dao.GuestDataDAO().buildHistory(new java.util.ArrayList<>(ids));
+            request.setAttribute("guestMode", true);
+        } else {
+            history = dao.getPcBuildHistory(user.getUserId());
         }
-        List<PcBuildHistoryItem> history = dao.getPcBuildHistory(user.getUserId());
         request.setAttribute("buildHistoryList", history);
         request.getRequestDispatcher("/views/linhhqth08598/user/pc_build_history.jsp").forward(request, response);
     }

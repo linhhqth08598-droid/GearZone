@@ -39,13 +39,23 @@ public class ProductServlet extends HttpServlet {
         request.setCharacterEncoding("UTF-8");
         response.setContentType("text/html;charset=UTF-8");
         String action = request.getParameter("action");
+        String codeLookup = trimOrNull(request.getParameter("code"));
+        if (codeLookup == null) {
+            codeLookup = trimOrNull(request.getParameter("sku"));
+        }
 
-        if ("detail".equals(action)) {
+        if ("detail".equals(action) || codeLookup != null) {
             try {
-                int partId = Integer.parseInt(request.getParameter("id"));
-                Parts part = productService.findById(partId);
+                Parts part = null;
+                if (codeLookup != null) {
+                    part = productService.findByProductCode(codeLookup);
+                } else {
+                    int partId = Integer.parseInt(request.getParameter("id"));
+                    part = productService.findById(partId);
+                }
 
                 if (part != null) {
+                    int partId = part.getPartId();
                     request.setAttribute("part", part);
                     request.setAttribute("primaryImage", new PartMediaDAO().getPrimaryUrl(partId));
                     request.setAttribute("generalSpecs", productService.getGeneralSpec(partId));
@@ -100,6 +110,10 @@ public class ProductServlet extends HttpServlet {
                         }
                     }
 
+                    if (loggedUser == null) {   // khách: trạng thái tim / chuông lấy từ cookie
+                        isWishlisted = fourSome.util.GuestData.ids(request, fourSome.util.GuestData.WISH).contains(partId);
+                        isPriceAlerted = fourSome.util.GuestData.alerts(request).containsKey(partId);
+                    }
                     request.setAttribute("isWishlisted", isWishlisted);
                     request.setAttribute("isPriceAlerted", isPriceAlerted);
                     request.getRequestDispatcher("/views/khanhnb08894/product/detail.jsp").forward(request, response);

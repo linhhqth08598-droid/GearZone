@@ -5,12 +5,13 @@
 <jsp:include page="/views/components/header.jsp" />
 <jsp:include page="/views/components/sidebar.jsp" />
 
-<div>
+<div class="mx-auto" style="max-width: 1140px;">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h3 class="fw-bold mb-0"><i class="fas fa-receipt text-primary me-2"></i>Đơn hàng #<c:out value="${order.orderCode}"/></h3>
         <div class="d-flex gap-2">
             <c:if test="${order.status != 'CANCELLED' && !(payMethod == 'PAYOS' && payStatus != 'PAID')}"><a href="${pageContext.request.contextPath}/order?id=${order.orderId}&action=invoice" target="_blank" class="btn btn-outline-primary"><i class="fas fa-print me-1"></i>Hóa đơn</a></c:if>
-            <a href="${pageContext.request.contextPath}/user/order-history" class="btn btn-outline-secondary">Lịch sử mua hàng</a>
+            <c:if test="${!guestView}"><a href="${pageContext.request.contextPath}/user/order-history" class="btn btn-outline-secondary">Lịch sử mua hàng</a></c:if>
+            <c:if test="${guestView}"><a href="${pageContext.request.contextPath}/home" class="btn btn-outline-secondary">Tiếp tục mua sắm</a></c:if>
         </div>
     </div>
 
@@ -40,7 +41,7 @@
                 <c:otherwise>Khi nhận hàng (COD)</c:otherwise>
             </c:choose>
         </div>
-        <c:if test="${payMethod == 'PAYOS' && payStatus != 'PAID' && order.status == 'PENDING'}">
+        <c:if test="${!guestView && payMethod == 'PAYOS' && payStatus != 'PAID' && order.status == 'PENDING'}">
             <form action="${pageContext.request.contextPath}/order" method="POST" class="mt-2">
                 <input type="hidden" name="id" value="${order.orderId}"><input type="hidden" name="action" value="pay">
                 <button type="submit" class="btn btn-success"><i class="fas fa-credit-card me-1"></i>Thanh toán lại</button>
@@ -70,14 +71,32 @@
         </div>
     </div></div>
 
-    <c:if test="${order.status == 'SHIPPING'}">
+    <c:if test="${order.status == 'PENDING_OTP'}">
+        <form action="${pageContext.request.contextPath}/order" method="POST" class="card border-0 shadow-sm rounded-4 mb-3">
+            <div class="card-body p-3">
+                <h6 class="fw-bold mb-2"><i class="fas fa-shield-alt text-primary me-1"></i>Xác thực mã OTP đơn hàng COD</h6>
+                <p class="small text-muted mb-2">Nhập mã OTP 6 số đã gửi để xác nhận đơn hàng trước khi hết thời gian giữ chỗ.</p>
+                <c:set var="demoOtpKey" value="${'demoOtp_'.concat(order.orderId)}"/>
+                <c:if test="${not empty sessionScope[demoOtpKey]}">
+                    <div class="alert alert-warning py-2 small mb-2">Chế độ demo (chưa có SMS): mã OTP của đơn là <strong class="fs-6">${sessionScope[demoOtpKey]}</strong></div>
+                </c:if>
+                <input type="hidden" name="action" value="verifyOtp">
+                <input type="hidden" name="id" value="${order.orderId}">
+                <div class="d-flex gap-2" style="max-width: 340px;">
+                    <input type="text" name="otp" class="form-control" maxlength="6" pattern="\d{6}" required placeholder="Nhập 6 số OTP">
+                    <button type="submit" class="btn btn-primary text-nowrap">Xác nhận OTP</button>
+                </div>
+            </div>
+        </form>
+    </c:if>
+    <c:if test="${!guestView && order.status == 'SHIPPING'}">
         <form action="${pageContext.request.contextPath}/order" method="POST" onsubmit="return confirm('Xác nhận bạn đã nhận được hàng?');" class="mb-3">
             <input type="hidden" name="action" value="received">
             <input type="hidden" name="id" value="${order.orderId}">
             <button type="submit" class="btn btn-success text-nowrap"><i class="fas fa-check me-1"></i> Đã nhận hàng</button>
         </form>
     </c:if>
-    <c:if test="${order.status == 'PENDING' || order.status == 'CONFIRMED'}">
+    <c:if test="${!guestView && (order.status == 'PENDING' || order.status == 'CONFIRMED')}">
         <form action="${pageContext.request.contextPath}/order" method="POST" onsubmit="return confirm('Bạn chắc chắn muốn hủy đơn hàng này?');" class="d-flex gap-2">
             <input type="hidden" name="action" value="cancel">
             <input type="hidden" name="id" value="${order.orderId}">

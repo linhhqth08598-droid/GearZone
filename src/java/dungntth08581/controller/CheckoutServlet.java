@@ -60,8 +60,8 @@ public class CheckoutServlet extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
-        Users user = requireLogin(request, response);
-        if (user == null) return;
+        Users user = (Users) request.getSession().getAttribute("loggedUser");
+        int effectiveUserId = (user != null) ? user.getUserId() : 0;
         boolean buyNow = isBuyNowMode(request);
         Integer bnPartId = getBuyNowPartId(request);
         Integer bnQty = getBuyNowQty(request);
@@ -70,10 +70,18 @@ public class CheckoutServlet extends HttpServlet {
             return;
         }
         if ("preview".equals(request.getParameter("action"))) {
-            writePreview(request, response, user.getUserId(), buyNow ? cartService.toPromotionItems(cartService.getBuyNowLines(bnPartId, bnQty)) : null);
+            List<PromotionService.Item> customItems = null;
+            if (buyNow) {
+                customItems = cartService.toPromotionItems(cartService.getBuyNowLines(bnPartId, bnQty));
+            } else if (user == null) {
+                customItems = cartService.toPromotionItemsFromGuest(request.getSession());
+            }
+            writePreview(request, response, effectiveUserId, customItems);
             return;
         }
-        List<CartService.CartLine> lines = buyNow ? cartService.getBuyNowLines(bnPartId, bnQty) : cartService.getCart(user.getUserId());
+        List<CartService.CartLine> lines = buyNow
+                ? cartService.getBuyNowLines(bnPartId, bnQty)
+                : ((user != null) ? cartService.getCart(user.getUserId()) : cartService.getGuestCart(request.getSession()));
         if (lines.isEmpty()) {
             request.getSession().setAttribute("error", buyNow ? "Sản phẩm mua ngay không còn khả dụng!" : "Giỏ hàng đang trống!");
             response.sendRedirect(request.getContextPath() + "/cart");
@@ -81,39 +89,65 @@ public class CheckoutServlet extends HttpServlet {
         }
         double total = 0;
         for (CartService.CartLine l : lines) total += l.getLineTotal();
+        request.setAttribute("guestCheckout", user == null);
         request.setAttribute("buyNowMode", buyNow);
         request.setAttribute("cartLines", lines);
         request.setAttribute("cartTotal", total);
-        request.setAttribute("addresses", userService.getUserAddresses(user.getUserId()));
-        request.setAttribute("shippingMethods", orderService.getShippingMethods());
+        request.setAttribute("addresses", (user != null) ? userService.getUserAddresses(user.getUserId()) : java.util.Collections.emptyList());
+        java.util.List<int[]> shipLines = new java.util.ArrayList<>();
+        for (CartService.CartLine l : lines) shipLines.add(new int[]{l.getPartId(), l.getQuantity()});
+        request.setAttribute("shippingMethods", orderService.getShippingMethods(shipLines));
         request.setAttribute("couponCode", request.getParameter("coupon") == null ? "" : request.getParameter("coupon"));
         request.setAttribute("runningPromotions", promotionService.listPromotions(true));
         request.setAttribute("payosEnabled", PayOSUtil.isConfigured());
+        request.setAttribute("maxCodAmount", dungntth08581.service.SettingsService.maxCodAmount());
         request.getRequestDispatcher("/views/dungntth08581/checkout/payment.jsp").forward(request, response);
     }
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         request.setCharacterEncoding("UTF-8");
-        Users user = requireLogin(request, response);
-        if (user == null) return;
+        Users user = (Users) request.getSession().getAttribute("loggedUser");
         HttpSession session = request.getSession();
         boolean buyNow = isBuyNowMode(request);
         Integer bnPartId = getBuyNowPartId(request);
         Integer bnQty = getBuyNowQty(request);
 
         ShippingAddresses chosen = null;
-        try {
-            int addrId = Integer.parseInt(request.getParameter("addressId"));
-            for (ShippingAddresses a : userService.getUserAddresses(user.getUserId())) {
-                if (a.getAddressId() != null && a.getAddressId() == addrId) { chosen = a; break; }   // chỉ nhận địa chỉ của chính user
+        if (user != null) {
+            try {
+                int addrId = Integer.parseInt(request.getParameter("addressId"));
+                for (ShippingAddresses a : userService.getUserAddresses(user.getUserId())) {
+                    if (a.getAddressId() != null && a.getAddressId() == addrId) { chosen = a; break; }
+                }
+            } catch (Exception ignored) { }
+        } else {
+            String gName = request.getParameter("guestName");
+            String gPhone = request.getParameter("guestPhone");
+            String gAddress = request.getParameter("guestAddress");
+            String gEmail = request.getParameter("guestEmail");
+            if (gName != null && !gName.trim().isEmpty()
+                    && gPhone != null && !gPhone.trim().isEmpty()
+                    && gAddress != null && !gAddress.trim().isEmpty()) {
+                chosen = new ShippingAddresses();
+                chosen.setRecipientName(gName.trim());
+                chosen.setPhone(gPhone.trim());
+                chosen.setDetailedAddress(gAddress.trim());
+                chosen.setWard("");
+                chosen.setProvince("");
+                session.setAttribute("guestCheckoutEmail", gEmail == null ? "" : gEmail.trim());
             }
-        } catch (Exception ignored) { }
+        }
         int methodId = 0;
         try { methodId = Integer.parseInt(request.getParameter("shippingMethodId")); } catch (Exception ignored) { }
 
         String payMethod = PaymentService.METHOD_PAYOS.equals(request.getParameter("paymentMethod")) ? PaymentService.METHOD_PAYOS : PaymentService.METHOD_COD;
-        OrderService.PlaceResult r = orderService.placeOrder(user.getUserId(), chosen, methodId, request.getParameter("note"), request.getParameter("couponCode"), payMethod, buyNow ? bnPartId : null, buyNow ? bnQty : null);
+        OrderService.PlaceResult r;
+        if (user != null) {
+            r = orderService.placeOrder(user.getUserId(), chosen, methodId, request.getParameter("note"), request.getParameter("couponCode"), payMethod, buyNow ? bnPartId : null, buyNow ? bnQty : null);
+        } else {
+            r = orderService.placeGuestOrder(session, chosen, methodId, request.getParameter("note"), request.getParameter("couponCode"), payMethod, buyNow ? bnPartId : null, buyNow ? bnQty : null);
+        }
         if (r.error != null) {
             session.setAttribute("error", r.error);
             String cc = request.getParameter("couponCode");
@@ -124,18 +158,35 @@ public class CheckoutServlet extends HttpServlet {
             response.sendRedirect(request.getContextPath() + "/checkout" + qSep);
             return;
         }
+        if (user == null) {
+            // Khách vãng lai: nhớ đơn vừa đặt trong phiên để OrderServlet cho xem đúng đơn này (không cần đăng nhập)
+            @SuppressWarnings("unchecked")
+            java.util.Set<Integer> mine = (session.getAttribute("guestOrderIds") instanceof java.util.Set)
+                    ? (java.util.Set<Integer>) session.getAttribute("guestOrderIds") : new java.util.LinkedHashSet<Integer>();
+            mine.add(r.orderId);
+            session.setAttribute("guestOrderIds", mine);
+            // Nhớ đơn trong cookie (có chữ ký) để khách xem lại ở "Lịch sử mua hàng" và tự gộp vào tài khoản khi đăng nhập
+            fourSome.util.GuestData.addSignedId(request, response, fourSome.util.GuestData.ORDERS, r.orderId);
+        }
         if (buyNow) {
             session.removeAttribute("buyNowPartId");
             session.removeAttribute("buyNowQty");
         } else {
             session.setAttribute("cartCount", 0);
+            if (user == null) {
+                cartService.writeGuestCartToCookie(request, response, java.util.Collections.emptyMap());
+            }
         }
-        if (PaymentService.METHOD_PAYOS.equals(payMethod)) {   // UC 228: sang trang thanh toán PayOS
-            PaymentService.LinkResult lr = paymentService.createLink(user.getUserId(), r.orderId, PaymentCallbackServlet.baseUrl(request));
+        if (PaymentService.METHOD_PAYOS.equals(payMethod)) {
+            int ownerId = (user != null) ? user.getUserId() : r.ownerUserId;
+            PaymentService.LinkResult lr = paymentService.createLink(ownerId, r.orderId, PaymentCallbackServlet.baseUrl(request));
             if (lr.url != null) { response.sendRedirect(lr.url); return; }
             session.setAttribute("error", "Đơn " + r.orderCode + " đã được tạo nhưng chưa mở được trang thanh toán: " + lr.error + " Bạn có thể bấm \"Thanh toán lại\" bên dưới.");
             response.sendRedirect(request.getContextPath() + "/order?id=" + r.orderId);
             return;
+        }
+        if (r.needOtp && r.demoOtp != null) {
+            session.setAttribute("demoOtp_" + r.orderId, r.demoOtp);   // OTP_DEMO_MODE: hiện mã trên trang đơn (chưa có cổng SMS)
         }
         session.setAttribute("message", "Đặt hàng thành công! Mã đơn: " + r.orderCode);
         response.sendRedirect(request.getContextPath() + "/order?id=" + r.orderId);
@@ -146,7 +197,13 @@ public class CheckoutServlet extends HttpServlet {
         double fee = 0;
         try {
             int mid = Integer.parseInt(request.getParameter("shippingMethodId"));
-            for (OrderService.ShippingMethod m : orderService.getShippingMethods()) if (m.getId() == mid) fee = m.getFee();
+            java.util.List<int[]> shipLines = new java.util.ArrayList<>();
+            if (customItems != null) {
+                for (PromotionService.Item it : customItems) shipLines.add(new int[]{it.partId, it.qty});
+            } else {
+                for (CartService.CartLine l : cartService.getCart(userId)) shipLines.add(new int[]{l.getPartId(), l.getQuantity()});
+            }
+            for (OrderService.ShippingMethod m : orderService.getShippingMethods(shipLines)) if (m.getId() == mid) fee = m.getFee();
         } catch (Exception ignored) { }
         PromotionService.Result r = (customItems != null)
                 ? promotionService.previewItems(customItems, request.getParameter("code"), fee, userId)

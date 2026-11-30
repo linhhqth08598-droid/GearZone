@@ -100,14 +100,19 @@ public class BuildPCServlet extends HttpServlet {
             return;
         }
         PcBuilds build = service.create(user == null ? null : user.getUserId(), request.getParameter("buildName"));
-        if (user == null) guestBuildIds(request.getSession()).add(build.getBuildId());
+        if (user == null) {
+            guestBuildIds(request.getSession()).add(build.getBuildId());
+            // Nhớ cấu hình trong cookie (có chữ ký): mở lại trình duyệt vẫn còn, đăng nhập thì tự gộp vào tài khoản
+            fourSome.util.GuestData.addSignedId(request, response, fourSome.util.GuestData.BUILDS, build.getBuildId());
+        }
         response.sendRedirect(request.getContextPath() + "/build-pc?buildId=" + build.getBuildId());
     }
 
     static boolean canAccess(HttpServletRequest request, PcBuilds build) {
         Users user = (Users) request.getSession().getAttribute("loggedUser");
         if (build.getUserId() != null) return user != null && build.getUserId().equals(user.getUserId());
-        return guestBuildIds(request.getSession()).contains(build.getBuildId());
+        return guestBuildIds(request.getSession()).contains(build.getBuildId())
+                || fourSome.util.GuestData.signedIds(request, fourSome.util.GuestData.BUILDS).contains(build.getBuildId());
     }
 
     @SuppressWarnings("unchecked")

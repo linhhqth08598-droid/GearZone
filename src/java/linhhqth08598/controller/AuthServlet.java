@@ -147,7 +147,17 @@ public class AuthServlet extends HttpServlet {
             }
             // Đăng nhập thành công
             HttpSession session = request.getSession();
+            dungntth08581.service.CartService cartService = new dungntth08581.service.CartService();
+            java.util.Map<Integer, Integer> guestCart = cartService.getGuestCartMap(request, session, false);
+            if (!guestCart.isEmpty()) {
+                cartService.mergeGuestCartToUser(user.getUserId(), guestCart);
+                session.removeAttribute("guestCart");
+                cartService.writeGuestCartToCookie(request, response, java.util.Collections.emptyMap());
+            }
+            // Gộp dữ liệu tạm của khách (yêu thích, theo dõi giá, địa chỉ, đơn hàng, cấu hình PC) vào tài khoản rồi xóa cookie
+            new linhhqth08598.service.GuestMergeService().mergeAll(request, response, user.getUserId());
             session.setAttribute("loggedUser", user);
+            session.setAttribute("cartCount", cartService.countLines(user.getUserId()));
             // Lưu vai trò + quyền ngay khi đăng nhập để header/sidebar biết tài khoản nào là admin
             // (trước đây chỉ được nạp khi vào /admin/*)
             session.setAttribute("userRoles", new UserRolesDAO().getRoleCodesByUserId(user.getUserId()));

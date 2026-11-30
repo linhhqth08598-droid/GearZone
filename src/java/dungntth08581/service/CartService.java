@@ -5,6 +5,7 @@ import fourSome.url.DBConnect;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -123,6 +124,315 @@ public class CartService {
             ps.setInt(1, userId); ps.setInt(2, partId); ps.setInt(3, qty);
             ps.executeUpdate();
         }
+    }
+
+    public static final String GUEST_CART_COOKIE = "GZ_GUEST_CART";
+
+    public Map<Integer, Integer> readGuestCartFromCookie(jakarta.servlet.http.HttpServletRequest request) {
+        Map<Integer, Integer> map = new LinkedHashMap<>();
+        if (request == null || request.getCookies() == null) {
+            return map;
+        }
+        for (jakarta.servlet.http.Cookie c : request.getCookies()) {
+            if (GUEST_CART_COOKIE.equals(c.getName()) && c.getValue() != null && !c.getValue().isBlank()) {
+                String decoded = java.net.URLDecoder.decode(c.getValue(), java.nio.charset.StandardCharsets.UTF_8);
+                for (String token : decoded.split("\\|")) {
+                    String[] parts = token.split(":");
+                    if (parts.length == 2) {
+                        try {
+                            int partId = Integer.parseInt(parts[0].trim());
+                            int qty = Integer.parseInt(parts[1].trim());
+                            if (partId > 0 && qty >= 1 && qty <= 99) {
+                                map.put(partId, Math.min(99, map.getOrDefault(partId, 0) + qty));
+                            }
+                        } catch (NumberFormatException ignored) {
+                        }
+                    }
+                }
+                break;
+            }
+        }
+        return map;
+    }
+
+    public void writeGuestCartToCookie(jakarta.servlet.http.HttpServletRequest request,
+                                       jakarta.servlet.http.HttpServletResponse response,
+                                       Map<Integer, Integer> cartMap) {
+        if (response == null) {
+            return;
+        }
+        String raw = (cartMap == null || cartMap.isEmpty())
+                ? ""
+                : cartMap.entrySet().stream()
+                        .filter(e -> e.getKey() != null && e.getKey() > 0 && e.getValue() != null && e.getValue() >= 1 && e.getValue() <= 99)
+                        .map(e -> e.getKey() + ":" + e.getValue())
+                        .collect(java.util.stream.Collectors.joining("|"));
+        String encoded = java.net.URLEncoder.encode(raw, java.nio.charset.StandardCharsets.UTF_8);
+        jakarta.servlet.http.Cookie cookie = new jakarta.servlet.http.Cookie(GUEST_CART_COOKIE, encoded);
+        String ctx = (request == null) ? "" : request.getContextPath();
+        cookie.setPath((ctx == null || ctx.isEmpty()) ? "/" : ctx);
+        cookie.setHttpOnly(true);
+        cookie.setMaxAge(raw.isEmpty() ? 0 : 7 * 24 * 3600);
+        response.addCookie(cookie);
+    }
+
+    public Map<Integer, Integer> getGuestCartMap(jakarta.servlet.http.HttpServletRequest request,
+                                                 jakarta.servlet.http.HttpSession session,
+                                                 boolean create) {
+        Map<Integer, Integer> map = getGuestCartMap(session, false);
+        if (map.isEmpty() && request != null) {
+            Map<Integer, Integer> fromCookie = readGuestCartFromCookie(request);
+            if (!fromCookie.isEmpty()) {
+                map.putAll(fromCookie);
+                if (session != null) {
+                    session.setAttribute("guestCart", map);
+                }
+            }
+        }
+        if (map.isEmpty() && create && session != null && session.getAttribute("guestCart") == null) {
+            session.setAttribute("guestCart", map);
+        }
+        return map;
+    }
+
+    public void mergeGuestCartToUser(int userId, Map<Integer, Integer> guestMap) {
+        if (userId <= 0 || guestMap == null || guestMap.isEmpty()) {
+            return;
+        }
+        String qPart = "SELECT p.status, ISNULL(i.stock_quantity - i.reserved_quantity, 0) AS avail "
+                     + "FROM parts p LEFT JOIN inventory i ON i.part_id = p.part_id WHERE p.part_id = ?";
+        try (Connection con = DBConnect.getConnection()) {
+            con.setAutoCommit(false);
+            try {
+                for (Map.Entry<Integer, Integer> entry : guestMap.entrySet()) {
+                    int partId = entry.getKey();
+                    int guestQty = entry.getValue();
+                    if (partId <= 0 || guestQty <= 0) continue;
+                    boolean active = false;
+                    int avail = 0;
+                    try (PreparedStatement ps = con.prepareStatement(qPart)) {
+                        ps.setInt(1, partId);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (rs.next()) {
+                                active = "ACTIVE".equals(rs.getString("status"));
+                                avail = Math.max(0, rs.getInt("avail"));
+                            }
+                        }
+                    }
+                    if (!active || avail <= 0) continue;
+                    int existingQty = 0;
+                    try (PreparedStatement ps = con.prepareStatement(
+                            "SELECT quantity FROM cart_items WHERE user_id = ? AND part_id = ? AND status = 'ACTIVE'")) {
+                        ps.setInt(1, userId);
+                        ps.setInt(2, partId);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (rs.next()) {
+                                existingQty = rs.getInt(1);
+                            }
+                        }
+                    }
+                    int targetQty = Math.min(99, Math.min(avail, existingQty + guestQty));
+                    int delta = targetQty - existingQty;
+                    if (delta > 0) {
+                        upsert(con, userId, partId, delta);
+                    }
+                }
+                con.commit();
+            } catch (Exception e) {
+                con.rollback();
+                throw e;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    /** Đọc/ghi giỏ hàng tạm trong session cho khách chưa đăng nhập (Map<Integer, Integer> partId -> quantity). */
+    @SuppressWarnings("unchecked")
+    public Map<Integer, Integer> getGuestCartMap(jakarta.servlet.http.HttpSession session, boolean create) {
+        if (session == null) {
+            return new LinkedHashMap<>();
+        }
+        Object raw = session.getAttribute("guestCart");
+        if (raw instanceof Map) {
+            Map<Integer, Integer> map = new LinkedHashMap<>();
+            ((Map<?, ?>) raw).forEach((k, v) -> {
+                if (k instanceof Integer && v instanceof Integer && (Integer) v > 0 && (Integer) v <= 99) {
+                    map.put((Integer) k, (Integer) v);
+                }
+            });
+            return map;
+        }
+        Map<Integer, Integer> created = new LinkedHashMap<>();
+        if (create) {
+            session.setAttribute("guestCart", created);
+        }
+        return created;
+    }
+
+    public List<CartLine> getGuestCart(jakarta.servlet.http.HttpSession session) {
+        List<CartLine> list = new ArrayList<>();
+        Map<Integer, Integer> map = getGuestCartMap(session, false);
+        if (map.isEmpty()) {
+            return list;
+        }
+        String sql = "SELECT p.part_id, p.part_name, ISNULL(p.sale_price, p.base_price) AS price, "
+                + "ISNULL(i.stock_quantity - i.reserved_quantity, 0) AS available "
+                + "FROM parts p LEFT JOIN inventory i ON i.part_id = p.part_id "
+                + "WHERE p.part_id = ? AND p.status = 'ACTIVE'";
+        try (Connection con = DBConnect.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+            int idx = 1;
+            for (Map.Entry<Integer, Integer> e : map.entrySet()) {
+                ps.setInt(1, e.getKey());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        CartLine l = new CartLine();
+                        l.cartId = idx++;
+                        l.partId = rs.getInt(1);
+                        l.partName = rs.getString(2);
+                        l.unitPrice = rs.getDouble(3);
+                        l.quantity = e.getValue();
+                        l.available = rs.getInt(4);
+                        list.add(l);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return list;
+    }
+
+    public String addGuestPart(jakarta.servlet.http.HttpSession session, int partId, int qty) {
+        if (qty < 1 || qty > 99) {
+            return "Số lượng phải từ 1 đến 99!";
+        }
+        try (Connection con = DBConnect.getConnection()) {
+            try (PreparedStatement ps = con.prepareStatement("SELECT status FROM parts WHERE part_id = ?")) {
+                ps.setInt(1, partId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next() || !"ACTIVE".equals(rs.getString(1))) {
+                        return "Linh kiện không còn được bán!";
+                    }
+                }
+            }
+            Map<Integer, Integer> map = getGuestCartMap(session, true);
+            int nextQty = Math.min(99, map.getOrDefault(partId, 0) + qty);
+            map.put(partId, nextQty);
+            session.setAttribute("guestCart", map);
+            return null;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "Không thêm được vào giỏ hàng, vui lòng thử lại!";
+        }
+    }
+
+    public String prepareGuestBuyNow(int partId, int qty) {
+        if (partId <= 0) {
+            return "Dữ liệu sản phẩm không hợp lệ!";
+        }
+        if (qty < 1 || qty > 99) {
+            return "Số lượng phải từ 1 đến 99!";
+        }
+        try (Connection con = DBConnect.getConnection()) {
+            try (PreparedStatement ps = con.prepareStatement("SELECT status FROM parts WHERE part_id = ?")) {
+                ps.setInt(1, partId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next() || !"ACTIVE".equals(rs.getString(1))) {
+                        return "Linh kiện không còn được bán!";
+                    }
+                }
+            }
+            return null;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "Không thể xử lý mua ngay, vui lòng thử lại!";
+        }
+    }
+
+    public boolean updateGuestQuantity(jakarta.servlet.http.HttpSession session, int partId, int qty) {
+        if (qty < 0 || qty > 99) {
+            return false;
+        }
+        Map<Integer, Integer> map = getGuestCartMap(session, false);
+        if (!map.containsKey(partId)) {
+            return false;
+        }
+        if (qty == 0) {
+            map.remove(partId);
+        } else {
+            map.put(partId, qty);
+        }
+        session.setAttribute("guestCart", map);
+        return true;
+    }
+
+    public boolean removeGuestPart(jakarta.servlet.http.HttpSession session, int partId) {
+        Map<Integer, Integer> map = getGuestCartMap(session, false);
+        if (!map.containsKey(partId)) {
+            return false;
+        }
+        map.remove(partId);
+        session.setAttribute("guestCart", map);
+        return true;
+    }
+
+    public List<PromotionService.Item> toPromotionItemsFromGuest(jakarta.servlet.http.HttpSession session) {
+        return toPromotionItems(getGuestCart(session));
+    }
+
+    public fourSome.model.CompatibilityResult checkGuestCompatibility(jakarta.servlet.http.HttpSession session) {
+        Map<String, Integer> parts = new HashMap<>();
+        List<CartLine> lines = getGuestCart(session);
+        if (lines.isEmpty()) {
+            return new fourSome.model.CompatibilityResult();
+        }
+        String sql = "SELECT ca.category_code, ca.category_name FROM parts p LEFT JOIN categories ca ON ca.category_id = p.category_id WHERE p.part_id = ?";
+        try (Connection con = DBConnect.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+            for (CartLine l : lines) {
+                ps.setInt(1, l.getPartId());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        String k = slotKey(rs.getString(1), rs.getString(2));
+                        if (k != null) {
+                            parts.put(k, l.getPartId());
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        if (parts.size() < 2) {
+            return new fourSome.model.CompatibilityResult();
+        }
+        return new khanhnb08894.service.CompatibilityService().checkBuild(parts);
+    }
+
+    /** Đảm bảo có tài khoản khách vãng lai trong bảng users để lưu đơn hàng không cần đăng nhập. */
+    public static int getOrCreateGuestUserId(Connection con) throws SQLException {
+        String sel = "SELECT TOP 1 user_id FROM users WHERE email = 'guest@gearzone.local'";
+        try (PreparedStatement ps = con.prepareStatement(sel); ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+        }
+        String ins = "INSERT INTO users (email, phone_number, password_hash, full_name, is_email_verified, is_phone_verified, status, created_at, updated_at) "
+                + "VALUES ('guest@gearzone.local', NULL, 'GUEST_NO_LOGIN', N'Khách vãng lai', 0, 0, 'ACTIVE', SYSDATETIME(), SYSDATETIME())";
+        try (PreparedStatement ps = con.prepareStatement(ins, Statement.RETURN_GENERATED_KEYS)) {
+            ps.executeUpdate();
+            try (ResultSet rs = ps.getGeneratedKeys()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+        }
+        try (PreparedStatement ps = con.prepareStatement(sel); ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+        }
+        throw new SQLException("Không khởi tạo được tài khoản khách vãng lai.");
     }
 
     /** Thêm 1 linh kiện vào giỏ (cộng dồn nếu đã có). Trả null nếu thành công, ngược lại là thông báo lỗi. */

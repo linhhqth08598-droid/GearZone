@@ -62,10 +62,11 @@ public class ProductService {
             String sortBy) {
 
         StringBuilder sql = new StringBuilder(
-                "SELECT p.*, "
+                "SELECT p.*, b.brand_name, "
                 + "COALESCE(r.avg_rating, 0.0) AS avg_rating, "
                 + "COALESCE(inv.avail_qty, 0) AS avail_qty "
                 + "FROM [parts] p "
+                + "LEFT JOIN [brands] b ON b.brand_id = p.brand_id "
                 + "LEFT JOIN ( "
                 + "  SELECT part_id, AVG(CAST(quality_rating AS FLOAT)) AS avg_rating "
                 + "  FROM [part_reviews] WHERE status = 'VISIBLE' GROUP BY part_id "
@@ -102,7 +103,8 @@ public class ProductService {
         }
         if (keyword != null && !keyword.trim().isEmpty()) {
             String kw = "%" + keyword.trim() + "%";
-            sql.append("AND (p.part_name LIKE ? OR p.product_code LIKE ? OR p.description LIKE ?) ");
+            sql.append("AND (p.part_name LIKE ? OR p.product_code LIKE ? OR b.brand_name LIKE ? OR p.description LIKE ?) ");
+            params.add(kw);
             params.add(kw);
             params.add(kw);
             params.add(kw);
@@ -145,9 +147,18 @@ public class ProductService {
             params.add(minVramGb);
         }
 
-        // Whitelist cột sắp xếp để tránh SQL injection
+        // Whitelist cột sắp xếp để tránh SQL injection; khi tìm từ khóa thì ưu tiên khớp tên/mã/hãng trước mô tả
         String orderBy = resolveOrderBy(sortBy);
-        sql.append("ORDER BY ").append(orderBy);
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            String kwExact = "%" + keyword.trim() + "%";
+            sql.append("ORDER BY CASE WHEN (p.part_name LIKE ? OR p.product_code LIKE ? OR b.brand_name LIKE ?) THEN 0 ELSE 1 END, ")
+               .append(orderBy);
+            params.add(kwExact);
+            params.add(kwExact);
+            params.add(kwExact);
+        } else {
+            sql.append("ORDER BY ").append(orderBy);
+        }
 
         List<Parts> list = new ArrayList<>();
         try (Connection con = DBConnect.getConnection();

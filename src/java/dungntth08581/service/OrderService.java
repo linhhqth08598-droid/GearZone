@@ -136,6 +136,18 @@ public class OrderService {
         public Timestamp getCreatedAt() {
             return createdAt;
         }
+
+        /** Hạn giữ chỗ (đơn chờ OTP / chờ thanh toán); null nếu đơn không có hạn. */
+        private Timestamp expiredAt;
+
+        public Timestamp getExpiredAt() {
+            return expiredAt;
+        }
+
+        /** Số mili-giây còn lại đến hạn giữ chỗ (0 nếu không có hạn hoặc đã quá hạn). */
+        public long getRemainingMillis() {
+            return expiredAt == null ? 0 : Math.max(0, expiredAt.getTime() - System.currentTimeMillis());
+        }
     }
 
     public static class OrderLine {
@@ -178,8 +190,16 @@ public class OrderService {
     public static class PlaceResult {
 
         public int orderId;
+        public int ownerUserId;
         public String orderCode;
         public String error;
+        /** Đơn COD đang chờ khách nhập mã OTP. */
+        public boolean needOtp;
+        /** Mã OTP để hiện ngay trên trang (chỉ khi OTP_DEMO_MODE = true), ngược lại null. */
+        public String demoOtp;
+        /** Mã OTP thật vừa sinh (luôn có với đơn COD) - dùng để gửi email, không hiển thị ra trang. */
+        public String otpCode;
+        public int holdMinutes;
     }
 
     // ---------- Đọc ----------
@@ -202,6 +222,19 @@ public class OrderService {
         return list;
     }
 
+    /** Phương thức vận chuyển kèm phí ĐÃ TÍNH theo cân nặng/kích thước của các dòng trong giỏ (lines: {partId, quantity}). */
+    public List<ShippingMethod> getShippingMethods(List<int[]> lines) {
+        List<ShippingMethod> list = getShippingMethods();
+        java.util.Map<Integer, BigDecimal> fees = new ShippingService().feesForAllMethods(lines);
+        for (ShippingMethod m : list) {
+            BigDecimal f = fees.get(m.id);
+            if (f != null) {
+                m.fee = f.doubleValue();
+            }
+        }
+        return list;
+    }
+
     private OrderRow map(ResultSet rs) throws SQLException {
         OrderRow o = new OrderRow();
         o.orderId = rs.getInt("order_id");
@@ -219,6 +252,10 @@ public class OrderService {
         o.finalAmount = rs.getDouble("final_amount");
         o.createdAt = rs.getTimestamp("created_at");
         o.discount = rs.getDouble("discount_amount");
+        try {
+            o.expiredAt = rs.getTimestamp("expired_at");
+        } catch (SQLException ignored) {
+            /* câu SELECT không lấy cột expired_at */ }
         return o;
     }
 
@@ -345,6 +382,38 @@ public class OrderService {
     }
 
     public PlaceResult placeOrder(int userId, ShippingAddresses addr, int shippingMethodId, String note, String couponCode, String paymentMethod, Integer buyNowPartId, Integer buyNowQty) {
+        return placeOrderInternal(userId, addr, shippingMethodId, note, couponCode, paymentMethod, buyNowPartId, buyNowQty, null, false);
+    }
+
+    /** Đặt hàng cho khách vãng lai không cần đăng nhập: lưu giỏ tạm trong session và ghi đơn gắn tài khoản khách hệ thống. */
+    public PlaceResult placeGuestOrder(jakarta.servlet.http.HttpSession session, ShippingAddresses addr, int shippingMethodId, String note, String couponCode, String paymentMethod, Integer buyNowPartId, Integer buyNowQty) {
+        if (addr == null || addr.getRecipientName() == null || addr.getRecipientName().trim().isEmpty()
+                || addr.getPhone() == null || addr.getPhone().trim().isEmpty()
+                || addr.getDetailedAddress() == null || addr.getDetailedAddress().trim().isEmpty()) {
+            PlaceResult err = new PlaceResult();
+            err.error = "Vui lòng nhập đầy đủ Họ tên, Điện thoại và Địa chỉ nhận hàng!";
+            return err;
+        }
+        String gEmail = (session != null) ? (String) session.getAttribute("guestCheckoutEmail") : null;
+        String mergedNote = (note == null ? "" : note.trim());
+        if (gEmail != null && !gEmail.isEmpty()) {
+            mergedNote = (mergedNote.isEmpty() ? "" : mergedNote + " | ") + "Email khách: " + gEmail;
+        }
+        if (mergedNote.length() > 500) {
+            mergedNote = mergedNote.substring(0, 500);
+        }
+        List<PromotionService.Item> guestPromoItems = new CartService().toPromotionItemsFromGuest(session);
+        PlaceResult res = placeOrderInternal(0, addr, shippingMethodId, mergedNote, couponCode, paymentMethod, buyNowPartId, buyNowQty, guestPromoItems, true);
+        if (res.error == null && res.needOtp && res.otpCode != null && gEmail != null && !gEmail.isBlank()) {
+            sendCodOrderOtpEmail(gEmail.trim(), addr.getRecipientName(), res.orderCode, res.otpCode, res.holdMinutes);
+        }
+        if (res.error == null && session != null && (buyNowPartId == null || buyNowPartId <= 0)) {
+            session.removeAttribute("guestCart");
+        }
+        return res;
+    }
+
+    private PlaceResult placeOrderInternal(int userId, ShippingAddresses addr, int shippingMethodId, String note, String couponCode, String paymentMethod, Integer buyNowPartId, Integer buyNowQty, List<PromotionService.Item> customGuestItems, boolean isGuest) {
         PlaceResult res = new PlaceResult();
         final boolean isBuyNow = buyNowPartId != null && buyNowPartId > 0 && buyNowQty != null && buyNowQty > 0;
         final String method = PaymentService.METHOD_PAYOS.equalsIgnoreCase(paymentMethod) ? PaymentService.METHOD_PAYOS : PaymentService.METHOD_COD;
@@ -363,9 +432,11 @@ public class OrderService {
         try (Connection con = DBConnect.getConnection()) {
             con.setAutoCommit(false);
             try {
-                // 1. Giỏ hàng hoặc món Mua ngay riêng + giá từ DB
-                List<int[]> items = new ArrayList<>();           // {partId, qty}
-                List<BigDecimal[]> prices = new ArrayList<>();   // {unit_price, cost_price}
+                int effectiveUserId = isGuest ? CartService.getOrCreateGuestUserId(con) : userId;
+                res.ownerUserId = effectiveUserId;
+
+                List<int[]> items = new ArrayList<>();
+                List<BigDecimal[]> prices = new ArrayList<>();
                 List<String> names = new ArrayList<>();
                 BigDecimal total = BigDecimal.ZERO;
                 if (isBuyNow) {
@@ -384,12 +455,32 @@ public class OrderService {
                             }
                         }
                     }
+                } else if (isGuest) {
+                    if (customGuestItems != null) {
+                        String selGuest = "SELECT p.part_id, ISNULL(p.sale_price, p.base_price), p.avg_cost_price, p.part_name "
+                                + "FROM parts p WHERE p.part_id = ? AND p.status = 'ACTIVE'";
+                        try (PreparedStatement ps = con.prepareStatement(selGuest)) {
+                            for (PromotionService.Item git : customGuestItems) {
+                                if (git.qty <= 0) continue;
+                                ps.setInt(1, git.partId);
+                                try (ResultSet rs = ps.executeQuery()) {
+                                    if (rs.next()) {
+                                        items.add(new int[]{rs.getInt(1), git.qty});
+                                        BigDecimal unit = rs.getBigDecimal(2);
+                                        prices.add(new BigDecimal[]{unit, rs.getBigDecimal(3)});
+                                        names.add(rs.getString(4));
+                                        total = total.add(unit.multiply(BigDecimal.valueOf(git.qty)));
+                                    }
+                                }
+                            }
+                        }
+                    }
                 } else {
                     String sel = "SELECT c.part_id, c.quantity, ISNULL(p.sale_price, p.base_price), p.avg_cost_price, p.part_name "
                             + "FROM cart_items c JOIN parts p ON p.part_id = c.part_id "
                             + "WHERE c.user_id = ? AND c.status = 'ACTIVE' AND p.status = 'ACTIVE' AND c.quantity > 0";
                     try (PreparedStatement ps = con.prepareStatement(sel)) {
-                        ps.setInt(1, userId);
+                        ps.setInt(1, effectiveUserId);
                         try (ResultSet rs = ps.executeQuery()) {
                             while (rs.next()) {
                                 items.add(new int[]{rs.getInt(1), rs.getInt(2)});
@@ -407,25 +498,26 @@ public class OrderService {
                     return res;
                 }
 
-                // 2. Phí vận chuyển (tùy chọn)
                 BigDecimal fee = BigDecimal.ZERO;
                 Integer methodId = null;
                 if (shippingMethodId > 0) {
-                    try (PreparedStatement ps = con.prepareStatement("SELECT base_fee FROM shipping_methods WHERE shipping_method_id = ? AND status = 'ACTIVE'")) {
+                    // Phí ship theo trọng lượng quy đổi (max(cân thực, thể tích) + phụ phí hàng cồng kềnh), tính ở server
+                    try (PreparedStatement ps = con.prepareStatement("SELECT 1 FROM shipping_methods WHERE shipping_method_id = ? AND status = 'ACTIVE'")) {
                         ps.setInt(1, shippingMethodId);
                         try (ResultSet rs = ps.executeQuery()) {
                             if (rs.next()) {
-                                fee = rs.getBigDecimal(1);
+                                fee = new ShippingService().quote(con, items, shippingMethodId).fee;
                                 methodId = shippingMethodId;
                             }
                         }
                     }
                 }
-                // 2b. Khuyến mãi tự động + mã giảm giá (UC 224, 241-247), tính trong cùng transaction
+
                 List<PromotionService.Item> promoItems = isBuyNow
                         ? new CartService().toPromotionItems(new CartService().getBuyNowLines(buyNowPartId, buyNowQty))
-                        : promotions.loadCartItems(con, userId);
-                PromotionService.Result disc = promotions.calculate(con, promoItems, fee, userId, couponCode);
+                        : (isGuest ? (customGuestItems != null ? customGuestItems : new ArrayList<>()) : promotions.loadCartItems(con, effectiveUserId));
+                // Khách vãng lai dùng chung 1 tài khoản guest -> truyền userId 0 để giới hạn "mỗi người dùng X lần" không bị tính chung cho mọi khách (khớp với bước xem trước ở CheckoutServlet)
+                PromotionService.Result disc = promotions.calculate(con, promoItems, fee, isGuest ? 0 : effectiveUserId, couponCode);
                 if (disc.error != null) {
                     con.rollback();
                     res.error = disc.error;
@@ -436,50 +528,46 @@ public class OrderService {
                     res.error = "Mã giảm giá đã hết lượt sử dụng!";
                     return res;
                 }
+                releaseExpiredOrders(con);
                 BigDecimal goodsDiscount = disc.getGoodsDiscount().min(total);
                 BigDecimal shipFee = fee.subtract(disc.getShippingDiscount()).max(BigDecimal.ZERO);
                 BigDecimal finalAmount = total.subtract(goodsDiscount).add(shipFee);
+                long maxCod = SettingsService.maxCodAmount();
+                if (PaymentService.METHOD_COD.equals(method) && finalAmount.longValue() >= maxCod) {
+                    con.rollback();
+                    res.error = "Đơn hàng từ " + String.format("%,d", maxCod).replace(',', '.') + " ₫ trở lên không hỗ trợ COD, vui lòng chọn thanh toán online!";
+                    return res;
+                }
+                int holdMinutes = PaymentService.METHOD_COD.equals(method) ? SettingsService.codOtpMinutes() : SettingsService.onlinePayMinutes();
+                String initialStatus = PaymentService.METHOD_COD.equals(method) ? "PENDING_OTP" : "PENDING_PAYMENT";
+                Timestamp expiredAt = new Timestamp(System.currentTimeMillis() + holdMinutes * 60_000L);
+                String otpCode = PaymentService.METHOD_COD.equals(method) ? generateSixDigitOtp() : null;
 
-                // 3. Ghi đơn
                 String code = "GZ" + new java.text.SimpleDateFormat("yyMMddHHmmss").format(new java.util.Date()) + (100 + new Random().nextInt(900));
-                String fullAddress = fourSome.util.FormatUtil.joinAddress(addr.getDetailedAddress(), addr.getWard(), addr.getProvince());   // bỏ dấu phẩy thừa/phần trống
+                String fullAddress = fourSome.util.FormatUtil.joinAddress(addr.getDetailedAddress(), addr.getWard(), addr.getProvince());
                 if (fullAddress.length() > 255) {
                     fullAddress = fullAddress.substring(0, 255);
                 }
                 int orderId;
                 try (PreparedStatement ps = con.prepareStatement(
-                        "INSERT INTO orders (order_code, user_id, recipient_name, recipient_phone, shipping_address, shipping_method_id, shipping_fee, total_amount, discount_amount, final_amount, order_status, note, coupon_id, promotion_id, combo_id, created_at) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, SYSDATETIME())", Statement.RETURN_GENERATED_KEYS)) {
+                        "INSERT INTO orders (order_code, user_id, recipient_name, recipient_phone, shipping_address, shipping_method_id, shipping_fee, total_amount, discount_amount, final_amount, order_status, expired_at, note, coupon_id, promotion_id, combo_id, created_at) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, SYSDATETIME())", Statement.RETURN_GENERATED_KEYS)) {
                     ps.setString(1, code);
-                    ps.setInt(2, userId);
+                    ps.setInt(2, effectiveUserId);
                     ps.setString(3, addr.getRecipientName());
                     ps.setString(4, addr.getPhone());
                     ps.setString(5, fullAddress);
-                    if (methodId == null) {
-                        ps.setNull(6, Types.INTEGER);
-                    } else {
-                        ps.setInt(6, methodId);
-                    }
+                    if (methodId == null) ps.setNull(6, Types.INTEGER); else ps.setInt(6, methodId);
                     ps.setBigDecimal(7, shipFee);
                     ps.setBigDecimal(8, total);
                     ps.setBigDecimal(9, goodsDiscount);
                     ps.setBigDecimal(10, finalAmount);
-                    ps.setString(11, note);
-                    if (disc.couponId == null) {
-                        ps.setNull(12, Types.INTEGER);
-                    } else {
-                        ps.setInt(12, disc.couponId);
-                    }
-                    if (disc.promotionId == null || disc.promoDiscount.signum() == 0) {
-                        ps.setNull(13, Types.INTEGER);
-                    } else {
-                        ps.setInt(13, disc.promotionId);
-                    }
-                    if (disc.comboId == null || disc.comboDiscount.signum() == 0) {
-                        ps.setNull(14, Types.INTEGER);
-                    } else {
-                        ps.setInt(14, disc.comboId);
-                    }
+                    ps.setString(11, initialStatus);
+                    ps.setTimestamp(12, expiredAt);
+                    ps.setString(13, note);
+                    if (disc.couponId == null) ps.setNull(14, Types.INTEGER); else ps.setInt(14, disc.couponId);
+                    if (disc.promotionId == null || disc.promoDiscount.signum() == 0) ps.setNull(15, Types.INTEGER); else ps.setInt(15, disc.promotionId);
+                    if (disc.comboId == null || disc.comboDiscount.signum() == 0) ps.setNull(16, Types.INTEGER); else ps.setInt(16, disc.comboId);
                     ps.executeUpdate();
                     try (ResultSet rs = ps.getGeneratedKeys()) {
                         rs.next();
@@ -487,7 +575,6 @@ public class OrderService {
                     }
                 }
 
-                // 4. Chi tiết đơn + giữ kho (thiếu hàng -> hủy cả giao dịch)
                 for (int i = 0; i < items.size(); i++) {
                     int partId = items.get(i)[0], qty = items.get(i)[1];
                     if (!inventory.reserve(con, partId, qty, orderId)) {
@@ -501,16 +588,11 @@ public class OrderService {
                         ps.setInt(2, partId);
                         ps.setInt(3, qty);
                         ps.setBigDecimal(4, prices.get(i)[0]);
-                        if (prices.get(i)[1] == null) {
-                            ps.setNull(5, Types.DECIMAL);
-                        } else {
-                            ps.setBigDecimal(5, prices.get(i)[1]);
-                        }
+                        if (prices.get(i)[1] == null) ps.setNull(5, Types.DECIMAL); else ps.setBigDecimal(5, prices.get(i)[1]);
                         ps.executeUpdate();
                     }
                 }
 
-                // 5. Ghi thanh toán (COD hoặc PAYOS, đều PENDING) + xóa giỏ (nếu đặt từ giỏ; chế độ Mua ngay giữ nguyên giỏ hàng)
                 try (PreparedStatement ps = con.prepareStatement(
                         "INSERT INTO payments (order_id, payment_method, amount, payment_status, created_at) VALUES (?, ?, ?, 'PENDING', SYSDATETIME())")) {
                     ps.setInt(1, orderId);
@@ -518,19 +600,42 @@ public class OrderService {
                     ps.setBigDecimal(3, finalAmount);
                     ps.executeUpdate();
                 }
-                if (!isBuyNow) {
+                if (!isBuyNow && !isGuest) {
                     try (PreparedStatement ps = con.prepareStatement("DELETE FROM cart_items WHERE user_id = ?")) {
-                        ps.setInt(1, userId);
+                        ps.setInt(1, effectiveUserId);
                         ps.executeUpdate();
                     }
                 }
+                if (otpCode != null) {
+                    try (PreparedStatement psOtp = con.prepareStatement(
+                            "INSERT INTO user_verifications (user_id, order_id, type, code, expires_at, is_verified, status) "
+                            + "VALUES (?, ?, 'ORDER_OTP', ?, ?, 0, 'ACTIVE')")) {
+                        psOtp.setInt(1, effectiveUserId);
+                        psOtp.setInt(2, orderId);
+                        psOtp.setString(3, otpCode);
+                        psOtp.setTimestamp(4, expiredAt);
+                        psOtp.executeUpdate();
+                    }
+                }
                 con.commit();
+                flushExpiredSideEffects();
 
                 res.orderId = orderId;
                 res.orderCode = code;
-                notifications.notifyOrder(userId, orderId, "Đơn hàng " + code + " đã được tiếp nhận. Chúng tôi sẽ sớm xác nhận và giao hàng cho bạn.");
-                sendOrderEmailAsync(userId, code, "PENDING",
-                        "Đơn hàng " + code + " đã được tiếp nhận. Chúng tôi sẽ sớm xác nhận và giao hàng cho bạn.");
+                res.holdMinutes = holdMinutes;
+                if (otpCode != null) {
+                    res.needOtp = true;
+                    res.otpCode = otpCode;
+                    res.demoOtp = SettingsService.otpDemoMode() ? otpCode : null;
+                    if (!isGuest) {
+                        sendUserCodOtpEmail(effectiveUserId, addr.getRecipientName(), code, otpCode, holdMinutes);
+                    }
+                }
+                if (!isGuest) {
+                    notifications.notifyOrder(effectiveUserId, orderId, "Đơn hàng " + code + " đã được giữ chỗ trong " + holdMinutes + " phút.");
+                    sendOrderEmailAsync(effectiveUserId, code, initialStatus,
+                            "Đơn hàng " + code + " đã được tiếp nhận và giữ chỗ trong " + holdMinutes + " phút.");
+                }
                 return res;
             } catch (Exception e) {
                 con.rollback();
@@ -661,8 +766,151 @@ public class OrderService {
         return adminUpdateStatus(orderId, "DELIVERED", null);
     }
 
+    private String generateSixDigitOtp() {
+        int code = new java.security.SecureRandom().nextInt(1_000_000);
+        return String.format("%06d", code);
+    }
+
+    private void sendCodOrderOtpEmail(String toEmail, String recipientName, String orderCode, String otpCode, int minutes) {
+        if (toEmail == null || toEmail.isBlank()) return;
+        String safeName = (recipientName == null || recipientName.isBlank()) ? "Khách hàng" : recipientName.trim();
+        fourSome.util.EmailUtil.guiMaOTP(
+                toEmail.trim(),
+                safeName,
+                otpCode,
+                minutes,
+                "Mã OTP xác nhận đơn hàng COD #" + orderCode,
+                "Vui lòng nhập mã OTP bên dưới để xác nhận đơn hàng COD #" + orderCode + " trước khi hết thời gian giữ chỗ."
+        );
+    }
+
+    private void sendUserCodOtpEmail(int userId, String recipientName, String orderCode, String otpCode, int minutes) {
+        try (Connection con = DBConnect.getConnection();
+             PreparedStatement ps = con.prepareStatement("SELECT email, full_name FROM users WHERE user_id = ?")) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    String mail = rs.getString(1);
+                    String name = (recipientName != null && !recipientName.isBlank()) ? recipientName : rs.getString(2);
+                    sendCodOrderOtpEmail(mail, name, orderCode, otpCode, minutes);
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    public String verifyCodOtp(int orderId, Integer userIdOrNull, String inputOtp) {
+        if (inputOtp == null || !inputOtp.trim().matches("\\d{6}")) {
+            return "Vui lòng nhập đúng mã OTP 6 chữ số!";
+        }
+        try (Connection con = DBConnect.getConnection()) {
+            con.setAutoCommit(false);
+            try {
+                releaseExpiredOrders(con);
+                String sql = (userIdOrNull != null && userIdOrNull > 0)
+                        ? "SELECT order_status, expired_at FROM orders WHERE order_id = ? AND user_id = ?"
+                        : "SELECT order_status, expired_at FROM orders WHERE order_id = ?";
+                String st = null;
+                Timestamp exp = null;
+                try (PreparedStatement ps = con.prepareStatement(sql)) {
+                    ps.setInt(1, orderId);
+                    if (userIdOrNull != null && userIdOrNull > 0) ps.setInt(2, userIdOrNull);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) { st = rs.getString(1); exp = rs.getTimestamp(2); }
+                    }
+                }
+                if (st == null) { con.rollback(); return "Không tìm thấy đơn hàng!"; }
+                if (!"PENDING_OTP".equals(st)) { con.rollback(); return "Đơn không ở trạng thái chờ OTP!"; }
+                if (exp != null && exp.getTime() <= System.currentTimeMillis()) { con.rollback(); return "Mã OTP đã hết hạn giữ hàng!"; }
+
+                int verId = 0;
+                try (PreparedStatement ps = con.prepareStatement(
+                        "SELECT TOP 1 verification_id FROM user_verifications WHERE order_id = ? AND type = 'ORDER_OTP' AND code = ? AND is_verified = 0 AND status = 'ACTIVE' AND expires_at > SYSDATETIME() ORDER BY verification_id DESC")) {
+                    ps.setInt(1, orderId);
+                    ps.setString(2, inputOtp.trim());
+                    try (ResultSet rs = ps.executeQuery()) { if (rs.next()) verId = rs.getInt(1); }
+                }
+                if (verId == 0) { con.rollback(); return "Mã OTP không hợp lệ hoặc đã hết hạn!"; }
+
+                try (PreparedStatement ps = con.prepareStatement("UPDATE user_verifications SET is_verified = 1, status = 'USED' WHERE verification_id = ?")) {
+                    ps.setInt(1, verId);
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps = con.prepareStatement("UPDATE orders SET order_status = 'CONFIRMED', expired_at = NULL WHERE order_id = ?")) {
+                    ps.setInt(1, orderId);
+                    ps.executeUpdate();
+                }
+                con.commit();
+                flushExpiredSideEffects();
+                return null;
+            } catch (Exception e) { con.rollback(); throw e; }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "Không xác thực được OTP!";
+        }
+    }
+
+    public int releaseExpiredOrders() {
+        try (Connection con = DBConnect.getConnection()) {
+            con.setAutoCommit(false);
+            int cnt = releaseExpiredOrders(con);
+            con.commit();
+            flushExpiredSideEffects();
+            return cnt;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return 0;
+        }
+    }
+
+    /** Đơn vừa bị tự hủy trong giao dịch hiện tại, chờ commit xong mới đóng link PayOS / gửi thông báo (các việc này dùng kết nối khác, gọi trong giao dịch sẽ tự chờ khóa của chính nó -> treo). */
+    private final ThreadLocal<List<int[]>> expiredDeferred = ThreadLocal.withInitial(ArrayList::new);
+
+    /** Gọi SAU khi commit giao dịch đã gọi releaseExpiredOrders(con). */
+    private void flushExpiredSideEffects() {
+        List<int[]> done = expiredDeferred.get();
+        expiredDeferred.remove();
+        for (int[] row : done) {
+            paymentService.cancelOnlineLink(row[0], "Hết hạn giữ chỗ");
+            if (row[1] > 0) notifications.notifyOrder(row[1], row[0], "Đơn hàng #" + row[0] + " đã tự hủy do quá hạn và hoàn lại tồn kho.");
+        }
+    }
+
+    public int releaseExpiredOrders(Connection con) throws SQLException {
+        expiredDeferred.remove();
+        List<int[]> expired = new ArrayList<>();
+        try (PreparedStatement ps = con.prepareStatement(
+                "SELECT order_id, user_id FROM orders WHERE order_status IN ('PENDING_OTP', 'PENDING_PAYMENT') AND expired_at IS NOT NULL AND expired_at < SYSDATETIME()");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) expired.add(new int[]{rs.getInt(1), rs.getInt(2)});
+        }
+        int count = 0;
+        for (int[] row : expired) {
+            int oid = row[0], uid = row[1];
+            int upd;
+            try (PreparedStatement ps = con.prepareStatement(
+                    "UPDATE orders SET order_status = 'CANCELLED', cancel_reason = N'Tự động hủy do quá hạn xác nhận/thanh toán', cancelled_at = SYSDATETIME() WHERE order_id = ? AND order_status IN ('PENDING_OTP', 'PENDING_PAYMENT')")) {
+                ps.setInt(1, oid);
+                upd = ps.executeUpdate();
+            }
+            if (upd > 0) {
+                releaseItems(con, oid);
+                releaseSerials(con, oid);
+                promotions.releaseCouponUse(con, oid);
+                try (PreparedStatement ps = con.prepareStatement("UPDATE payments SET payment_status = 'FAILED' WHERE order_id = ? AND payment_status = 'PENDING'")) {
+                    ps.setInt(1, oid);
+                    ps.executeUpdate();
+                }
+                count++;
+                expiredDeferred.get().add(new int[]{oid, uid});
+            }
+        }
+        return count;
+    }
+
     private String cancel(OrderRow o, String reason) {
-        if (!"PENDING".equals(o.status) && !"CONFIRMED".equals(o.status)) {
+        if (!"PENDING".equals(o.status) && !"PENDING_OTP".equals(o.status) && !"PENDING_PAYMENT".equals(o.status) && !"CONFIRMED".equals(o.status)) {
             return "Đơn ở trạng thái hiện tại không thể hủy!";
         }
         try (Connection con = DBConnect.getConnection()) {

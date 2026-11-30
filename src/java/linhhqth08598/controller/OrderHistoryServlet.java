@@ -26,12 +26,19 @@ public class OrderHistoryServlet extends HttpServlet {
         HttpSession session = request.getSession();
         Users user = (Users) session.getAttribute("loggedUser");
 
+        // Khách chưa đăng nhập: chỉ thấy các đơn do chính trình duyệt này đã đặt (mã đơn lưu trong cookie GZ_GUEST_ORD, có chữ ký)
+        List<OrderHistoryItem> history;
         if (user == null) {
-            response.sendRedirect(request.getContextPath() + "/auth?action=login");
-            return;
+            java.util.Set<Integer> ids = new java.util.LinkedHashSet<>(fourSome.util.GuestData.signedIds(request, fourSome.util.GuestData.ORDERS));
+            Object fromSession = session.getAttribute("guestOrderIds");
+            if (fromSession instanceof java.util.Collection) {
+                for (Object o : (java.util.Collection<?>) fromSession) if (o instanceof Integer) ids.add((Integer) o);
+            }
+            history = new linhhqth08598.dao.GuestDataDAO().orderHistory(new java.util.ArrayList<>(ids));
+            request.setAttribute("guestMode", true);
+        } else {
+            history = dao.getOrderHistory(user.getUserId());
         }
-
-        List<OrderHistoryItem> history = dao.getOrderHistory(user.getUserId());
         // Gộp các dòng sản phẩm cùng một đơn vào một nhóm (giữ thứ tự mới nhất trước)
         java.util.Map<Integer, List<OrderHistoryItem>> grouped = new java.util.LinkedHashMap<>();
         for (OrderHistoryItem it : history) {
