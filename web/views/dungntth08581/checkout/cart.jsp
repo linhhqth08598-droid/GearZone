@@ -5,7 +5,7 @@
 <jsp:include page="/views/components/header.jsp" />
 <jsp:include page="/views/components/sidebar.jsp" />
 
-<div>
+<div class="mx-auto" style="max-width: 1140px;">
     <h3 class="fw-bold mb-4"><i class="fas fa-shopping-cart text-primary me-2"></i>Giỏ hàng</h3>
 
     <c:if test="${not empty sessionScope.message}">
@@ -57,7 +57,7 @@
                                     </td>
                                     <td class="text-end text-nowrap"><fmt:formatNumber value="${l.unitPrice}" type="number" maxFractionDigits="0"/> ₫</td>
                                     <td class="text-center text-nowrap">
-                                        <div class="d-inline-flex align-items-center justify-content-center gap-1 cart-qty" data-cart-id="${l.cartId}" data-price="${l.unitPrice}" data-available="${l.available}">
+                                        <div class="d-inline-flex align-items-center justify-content-center gap-1 cart-qty" data-cart-id="${l.cartId}" data-part-id="${l.partId}" data-price="${l.unitPrice}" data-available="${l.available}">
                                             <button type="button" class="btn btn-sm btn-outline-secondary qty-minus" tabindex="-1">−</button>
                                             <input type="number" value="${l.quantity}" min="0" max="99" class="form-control form-control-sm text-center qty-input" style="width:68px">
                                             <button type="button" class="btn btn-sm btn-outline-secondary qty-plus" tabindex="-1">+</button>
@@ -67,7 +67,10 @@
                                     <td class="text-end text-nowrap">
                                         <form action="${pageContext.request.contextPath}/cart" method="POST" class="m-0">
                                             <input type="hidden" name="action" value="remove">
-                                            <input type="hidden" name="cartId" value="${l.cartId}">
+                                            <c:choose>
+                                                <c:when test="${empty sessionScope.loggedUser}"><input type="hidden" name="partId" value="${l.partId}"></c:when>
+                                                <c:otherwise><input type="hidden" name="cartId" value="${l.cartId}"></c:otherwise>
+                                            </c:choose>
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa"><i class="fas fa-trash"></i></button>
                                         </form>
                                     </td>
@@ -90,7 +93,10 @@
 (function () {
     const url = '${pageContext.request.contextPath}/cart';
     const fmt = n => new Intl.NumberFormat('vi-VN').format(n) + ' ₫';
+    // Khách chưa đăng nhập: servlet nhận partId; đã đăng nhập: nhận cartId
+    const idParam = '${empty sessionScope.loggedUser ? "partId" : "cartId"}';
     document.querySelectorAll('.cart-qty').forEach(box => {
+        const itemId = idParam === 'partId' ? box.dataset.partId : box.dataset.cartId;
         const input = box.querySelector('.qty-input'), row = box.closest('tr');
         const price = parseFloat(box.dataset.price);
         let timer = null, last = parseInt(input.value, 10);
@@ -130,7 +136,7 @@
         }
         function removeRowNow() {
             clearTimeout(timer);
-            const body = new URLSearchParams({action: 'remove', cartId: box.dataset.cartId});
+            const body = new URLSearchParams({action: 'remove', [idParam]: itemId});
             fetch(url, {method: 'POST', body}).then(() => {
                 row.remove();
                 recalcTotal();
@@ -159,7 +165,7 @@
             recalcTotal();
             clearTimeout(timer);
             if (q === last) return;
-            const body = new URLSearchParams({action: 'update', ajax: '1', cartId: box.dataset.cartId, quantity: q});
+            const body = new URLSearchParams({action: 'update', ajax: '1', [idParam]: itemId, quantity: q});
             fetch(url, {method: 'POST', body})
                 .then(r => r.json())
                 .then(d => {
@@ -195,7 +201,7 @@
             clearTimeout(timer);
             timer = setTimeout(() => {
                 if (q === last) return;
-                const body = new URLSearchParams({action: 'update', ajax: '1', cartId: box.dataset.cartId, quantity: q});
+                const body = new URLSearchParams({action: 'update', ajax: '1', [idParam]: itemId, quantity: q});
                 fetch(url, {method: 'POST', body})
                     .then(r => r.json())
                     .then(d => {

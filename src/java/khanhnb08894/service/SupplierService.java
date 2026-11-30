@@ -184,8 +184,9 @@ public class SupplierService {
             throw new IllegalArgumentException("Thông tin phiếu trả hàng không hợp lệ.");
         }
         String normalizedDefect = normalizeDefectType(defectType);
-        String returnCode = "RET-" + System.currentTimeMillis();
         int supplierId = resolveSupplierIdFromPo(poId);
+        checkReturnableQuantity(poId, partId, quantity);
+        String returnCode = "RET-" + System.currentTimeMillis();
         int creatorId = (createdByUserId != null && createdByUserId > 0) ? createdByUserId : resolveFallbackUserId();
 
         String sql = "INSERT INTO [supplier_returns] (return_code, supplier_id, po_id, part_id, quantity, defect_type, reason, status, created_by, created_at) "
@@ -205,6 +206,33 @@ public class SupplierService {
         }
     }
 
+    /** Chỉ cho trả tối đa số lượng đã nhận của đúng linh kiện đó trong đơn nhập, trừ các phiếu trả đang có (không tính phiếu bị từ chối). */
+    private void checkReturnableQuantity(int poId, int partId, int quantity) throws SQLException {
+        String sql = "SELECT po.status, "
+                + "ISNULL((SELECT SUM(import_quantity) FROM [purchase_order_details] WHERE po_id = ? AND part_id = ? AND import_quantity > 0), 0) AS imported, "
+                + "ISNULL((SELECT SUM(received_quantity) FROM [purchase_order_details] WHERE po_id = ? AND part_id = ?), 0) AS received, "
+                + "ISNULL((SELECT SUM(quantity) FROM [supplier_returns] WHERE po_id = ? AND part_id = ? AND status <> 'REJECTED'), 0) AS returned "
+                + "FROM [purchase_orders] po WHERE po.po_id = ?";
+        try (Connection con = DBConnect.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, poId); ps.setInt(2, partId);
+            ps.setInt(3, poId); ps.setInt(4, partId);
+            ps.setInt(5, poId); ps.setInt(6, partId);
+            ps.setInt(7, poId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy đơn nhập #" + poId);
+                int imported = rs.getInt("imported");
+                if (imported <= 0) throw new IllegalArgumentException("Linh kiện này không nằm trong đơn nhập #" + poId + ".");
+                int base = "RECEIVED".equalsIgnoreCase(rs.getString("status")) ? imported : rs.getInt("received");
+                int canReturn = base - rs.getInt("returned");
+                if (quantity > canReturn) {
+                    throw new IllegalArgumentException("Số lượng trả (" + quantity + ") vượt số lượng có thể trả: " + Math.max(canReturn, 0)
+                            + " (đã nhận " + base + ", đã lập phiếu trả " + rs.getInt("returned") + ").");
+                }
+            }
+        }
+    }
+
     public boolean updateSupplierReturnStatus(int returnId, String nextStatus) throws SQLException {
         if (returnId <= 0 || isBlank(nextStatus)) {
             return false;
@@ -214,11 +242,29 @@ public class SupplierService {
             throw new IllegalArgumentException("Trạng thái phiếu trả hàng không hợp lệ.");
         }
         String sql = "UPDATE [supplier_returns] SET status = ? WHERE supplier_return_id = ?";
-        try (Connection con = DBConnect.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, status);
-            ps.setInt(2, returnId);
-            return ps.executeUpdate() > 0;
+        try (Connection con = DBConnect.getConnection()) {
+            String current = null;
+            try (PreparedStatement ps = con.prepareStatement("SELECT status FROM [supplier_returns] WHERE supplier_return_id = ?")) {
+                ps.setInt(1, returnId);
+                try (ResultSet rs = ps.executeQuery()) { if (rs.next()) current = rs.getString(1); }
+            }
+            if (current == null) {
+                return false;
+            }
+            if (current.equalsIgnoreCase(status)) {
+                throw new IllegalStateException("Phiếu trả hàng đã ở trạng thái này rồi.");
+            }
+            if ("COMPLETED".equalsIgnoreCase(current) || "REJECTED".equalsIgnoreCase(current)) {
+                throw new IllegalStateException("Phiếu trả hàng đã ở trạng thái cuối (Hoàn tất / Từ chối) nên không đổi lại được.");
+            }
+            if ("SENT".equalsIgnoreCase(current) && "PENDING".equals(status)) {
+                throw new IllegalStateException("Phiếu đã gửi NCC, không thể quay lại trạng thái Chờ xử lý.");
+            }
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setString(1, status);
+                ps.setInt(2, returnId);
+                return ps.executeUpdate() > 0;
+            }
         }
     }
 

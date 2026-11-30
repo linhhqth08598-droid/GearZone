@@ -29,22 +29,27 @@ public class CartServlet extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
-        Users user = requireLogin(request, response);
-        if (user == null) return;
-        java.util.List<CartService.CartLine> lines = service.getCart(user.getUserId());
+        Users user = (Users) request.getSession().getAttribute("loggedUser");
+        if (user == null) {
+            service.getGuestCartMap(request, request.getSession(), false);
+        }
+        java.util.List<CartService.CartLine> lines = (user != null)
+                ? service.getCart(user.getUserId())
+                : service.getGuestCart(request.getSession());
         double total = 0;
         for (CartService.CartLine l : lines) total += l.getLineTotal();
         request.getSession().setAttribute("cartCount", lines.size());
         request.setAttribute("cartLines", lines);
         request.setAttribute("cartTotal", total);
-        request.setAttribute("compat", service.checkCompatibility(user.getUserId()));   // UC 219
+        request.setAttribute("compat", (user != null)
+                ? service.checkCompatibility(user.getUserId())
+                : service.checkGuestCompatibility(request.getSession()));   // UC 219
         request.getRequestDispatcher("/views/dungntth08581/checkout/cart.jsp").forward(request, response);
     }
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
-        Users user = requireLogin(request, response);
-        if (user == null) return;
+        Users user = (Users) request.getSession().getAttribute("loggedUser");
         HttpSession session = request.getSession();
         if ("add".equals(request.getParameter("action"))) {
             try {
@@ -53,7 +58,9 @@ public class CartServlet extends HttpServlet {
                 int qty = (q == null || q.isEmpty()) ? 1 : Integer.parseInt(q);
                 boolean isBuyNow = "1".equals(request.getParameter("buyNow"));
                 if (isBuyNow) {
-                    String err = service.prepareBuyNow(user.getUserId(), partId, qty);
+                    String err = (user != null)
+                            ? service.prepareBuyNow(user.getUserId(), partId, qty)
+                            : service.prepareGuestBuyNow(partId, qty);
                     if (err == null) {
                         session.setAttribute("buyNowPartId", partId);
                         session.setAttribute("buyNowQty", qty);
@@ -70,9 +77,19 @@ public class CartServlet extends HttpServlet {
                     }
                     return;
                 }
-                String err = service.addPart(user.getUserId(), partId, qty);
-                if (err == null) session.setAttribute("message", "Đã thêm vào giỏ hàng.");
-                else session.setAttribute("error", err);
+                String err = (user != null)
+                        ? service.addPart(user.getUserId(), partId, qty)
+                        : service.addGuestPart(session, partId, qty);
+                if (err == null) {
+                    if (user == null) {
+                        service.writeGuestCartToCookie(request, response, service.getGuestCartMap(session, false));
+                    }
+                    int cnt = (user != null) ? service.countLines(user.getUserId()) : service.getGuestCart(session).size();
+                    session.setAttribute("cartCount", cnt);
+                    session.setAttribute("message", "Đã thêm vào giỏ hàng.");
+                } else {
+                    session.setAttribute("error", err);
+                }
             } catch (NumberFormatException e) {
                 session.setAttribute("error", "Dữ liệu không hợp lệ!");
             }
@@ -88,20 +105,34 @@ public class CartServlet extends HttpServlet {
             return;
         }
         try {
-            int cartId = Integer.parseInt(request.getParameter("cartId"));
             if ("remove".equals(request.getParameter("action"))) {
-                service.remove(user.getUserId(), cartId);
+                if (user != null) {
+                    int cartId = Integer.parseInt(request.getParameter("cartId"));
+                    service.remove(user.getUserId(), cartId);
+                } else {
+                    int partId = Integer.parseInt(request.getParameter("partId"));
+                    service.removeGuestPart(session, partId);
+                    service.writeGuestCartToCookie(request, response, service.getGuestCartMap(session, false));
+                }
                 session.setAttribute("message", "Đã xóa khỏi giỏ hàng.");
             } else if ("update".equals(request.getParameter("action"))) {
                 int reqQty = Integer.parseInt(request.getParameter("quantity"));
-                boolean ok = service.updateQuantity(user.getUserId(), cartId, reqQty);
+                int itemId = Integer.parseInt(request.getParameter(user != null ? "cartId" : "partId"));
+                boolean ok = (user != null)
+                        ? service.updateQuantity(user.getUserId(), itemId, reqQty)
+                        : service.updateGuestQuantity(session, itemId, reqQty);
+                if (user == null && ok) {
+                    service.writeGuestCartToCookie(request, response, service.getGuestCartMap(session, false));
+                }
                 if ("1".equals(request.getParameter("ajax"))) {
-                    // Cập nhật không tải lại trang: trả JSON để trang cập nhật thành tiền/tổng ngay
                     double total = 0, lineTotal = 0; boolean shortage = false; int available = 0; boolean removed = false;
-                    java.util.List<CartService.CartLine> currentLines = service.getCart(user.getUserId());
+                    java.util.List<CartService.CartLine> currentLines = (user != null)
+                            ? service.getCart(user.getUserId())
+                            : service.getGuestCart(session);
                     for (CartService.CartLine l : currentLines) {
                         total += l.getLineTotal();
-                        if (l.getCartId() == cartId) { lineTotal = l.getLineTotal(); shortage = l.isShortage(); available = l.getAvailable(); }
+                        int matchId = (user != null) ? l.getCartId() : l.getPartId();
+                        if (matchId == itemId) { lineTotal = l.getLineTotal(); shortage = l.isShortage(); available = l.getAvailable(); }
                     }
                     if (ok && reqQty == 0) {
                         removed = true;

@@ -2,10 +2,13 @@
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 
-<%-- Chỉ hiện sidebar khi đã đăng nhập (khách xem trang công khai như bình thường, footer tự đóng đúng thẻ) --%>
-<c:if test="${not empty sessionScope.loggedUser}">
-<%-- Báo cho footer.jsp biết đây là layout user có sidebar (để đóng đúng các thẻ) --%>
+<%-- Sidebar hiện cho CẢ khách vãng lai lẫn người đã đăng nhập (layout giống nhau).
+     Khách bấm vào mục cần tài khoản (có ổ khóa) sẽ được chuyển tới trang đăng nhập. --%>
+<%-- Báo cho footer.jsp biết đây là layout có sidebar (để đóng đúng các thẻ) --%>
 <c:set var="userSidebarLayout" value="true" scope="request" />
+<c:set var="sbGuest" value="${empty sessionScope.loggedUser}" />
+<c:set var="sbCtx" value="${pageContext.request.contextPath}" />
+<c:set var="sbLogin" value="${pageContext.request.contextPath}/auth?action=login" />
 
 <%-- URL hiện tại (gộp URL servlet gốc + URL file JSP, "_" -> "-") để tô sáng mục đang xem --%>
 <c:set var="currentURL" value="${fn:replace(requestScope['jakarta.servlet.forward.request_uri'], '_', '-')} ${fn:replace(pageContext.request.requestURL, '_', '-')}" />
@@ -33,113 +36,132 @@
         <ul class="nav flex-column">
             <li class="nav-item"><span class="sb-group-label">Mua sắm</span></li>
             <li class="nav-item">
-                <a class="nav-link" href="${pageContext.request.contextPath}/home">
+                <a class="nav-link" href="${sbCtx}/home">
                     <i class="fas fa-store"></i><span>Trang chủ</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/product') && !fn:contains(currentURL, '/compare') ? 'active' : ''}" href="${pageContext.request.contextPath}/product">
+                <a class="nav-link ${fn:contains(currentURL, '/product') && !fn:contains(currentURL, '/compare') ? 'active' : ''}" href="${sbCtx}/product">
                     <i class="fas fa-microchip"></i><span>Linh kiện PC</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/compare') ? 'active' : ''}" href="${pageContext.request.contextPath}/compare">
+                <a class="nav-link ${fn:contains(currentURL, '/compare') ? 'active' : ''}" href="${sbCtx}/compare">
                     <i class="fas fa-balance-scale"></i><span>So sánh linh kiện</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/build-pc') ? 'active' : ''}" href="${pageContext.request.contextPath}/build-pc">
+                <a class="nav-link ${fn:contains(currentURL, '/build-pc') ? 'active' : ''}" href="${sbCtx}/build-pc">
                     <i class="fas fa-screwdriver-wrench"></i><span>Build PC</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/promotion') ? 'active' : ''}" href="${pageContext.request.contextPath}/promotion">
+                <a class="nav-link ${fn:contains(currentURL, '/promotion') ? 'active' : ''}" href="${sbCtx}/promotion">
                     <i class="fas fa-percent"></i><span>Khuyến mãi</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/cart') ? 'active' : ''}" href="${pageContext.request.contextPath}/cart">
+                <a class="nav-link ${fn:contains(currentURL, '/cart') ? 'active' : ''}" href="${sbCtx}/cart">
                     <i class="fas fa-shopping-cart"></i><span>Giỏ hàng</span>
                 </a>
             </li>
+            <li class="nav-item">
+                <a class="nav-link ${fn:contains(currentURL, '/warranty-lookup') ? 'active' : ''}" href="${sbCtx}/warranty-lookup">
+                    <i class="fas fa-magnifying-glass"></i><span>Tra cứu bảo hành</span>
+                </a>
+            </li>
+
             <li class="nav-item"><span class="sb-group-label">Tài khoản</span></li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/user/profile') ? 'active' : ''}" href="${pageContext.request.contextPath}/user/profile">
+                <a class="nav-link ${fn:contains(currentURL, '/user/profile') ? 'active' : ''}" href="${sbGuest ? sbLogin : (sbCtx += '/user/profile')}">
                     <i class="fas fa-id-badge"></i><span>Hồ sơ cá nhân</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/user/address') ? 'active' : ''}" href="${pageContext.request.contextPath}/user?action=address">
+                <a class="nav-link ${fn:contains(currentURL, '/user/address') ? 'active' : ''}" href="${sbCtx}/user?action=address">
                     <i class="fas fa-map-marker-alt"></i><span>Quản lý địa chỉ</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/user/notifications') ? 'active' : ''}" href="${pageContext.request.contextPath}/user/notifications">
+                <a class="nav-link ${fn:contains(currentURL, '/user/notifications') ? 'active' : ''}" href="${sbGuest ? sbLogin : (sbCtx += '/user/notifications')}">
                     <i class="fas fa-envelope"></i><span>Thông báo</span>
                 </a>
             </li>
+
             <li class="nav-item"><span class="sb-group-label">Đơn hàng & Dịch vụ</span></li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/user/order-history') ? 'active' : ''}" href="${pageContext.request.contextPath}/user/order-history">
+                <a class="nav-link ${fn:contains(currentURL, '/user/order-history') ? 'active' : ''}" href="${sbCtx}/user/order-history">
                     <i class="fas fa-shopping-bag"></i><span>Lịch sử mua hàng</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/user/returns') ? 'active' : ''}" href="${pageContext.request.contextPath}/user/returns">
+                <a class="nav-link ${fn:contains(currentURL, '/user/returns') ? 'active' : ''}" href="${sbGuest ? sbLogin : (sbCtx += '/user/returns')}">
                     <i class="fas fa-undo-alt"></i><span>Yêu cầu đổi trả</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/assembly') ? 'active' : ''}" href="${pageContext.request.contextPath}/assembly">
+                <a class="nav-link ${fn:contains(currentURL, '/assembly') ? 'active' : ''}" href="${sbGuest ? sbLogin : (sbCtx += '/assembly')}">
                     <i class="fas fa-tools"></i><span>Lắp ráp PC</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/warranty') && !fn:contains(currentURL, '/warranty-lookup') ? 'active' : ''}" href="${pageContext.request.contextPath}/warranty">
+                <a class="nav-link ${fn:contains(currentURL, '/warranty') && !fn:contains(currentURL, '/warranty-lookup') ? 'active' : ''}" href="${sbGuest ? sbLogin : (sbCtx += '/warranty')}">
                     <i class="fas fa-shield-halved"></i><span>Bảo hành</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/warranty-lookup') ? 'active' : ''}" href="${pageContext.request.contextPath}/warranty-lookup">
-                    <i class="fas fa-magnifying-glass"></i><span>Tra cứu bảo hành</span>
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/upgrade-pc') ? 'active' : ''}" href="${pageContext.request.contextPath}/upgrade-pc">
+                <a class="nav-link ${fn:contains(currentURL, '/upgrade-pc') ? 'active' : ''}" href="${sbGuest ? sbLogin : (sbCtx += '/upgrade-pc')}">
                     <i class="fas fa-arrow-up-right-dots"></i><span>Nâng cấp PC</span>
                 </a>
             </li>
+
             <li class="nav-item"><span class="sb-group-label">Cá nhân hóa</span></li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/user/wishlist') ? 'active' : ''}" href="${pageContext.request.contextPath}/user/wishlist">
+                <a class="nav-link ${fn:contains(currentURL, '/user/wishlist') ? 'active' : ''}" href="${sbCtx}/user/wishlist">
                     <i class="fas fa-heart"></i><span>Sản phẩm yêu thích</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/user/price-alert') ? 'active' : ''}" href="${pageContext.request.contextPath}/user/price-alert">
+                <a class="nav-link ${fn:contains(currentURL, '/user/price-alert') ? 'active' : ''}" href="${sbCtx}/user/price-alert">
                     <i class="fas fa-bell"></i><span>Theo dõi giá</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/user/pc-build-history') ? 'active' : ''}" href="${pageContext.request.contextPath}/user/pc-build-history">
+                <a class="nav-link ${fn:contains(currentURL, '/user/pc-build-history') ? 'active' : ''}" href="${sbCtx}/user/pc-build-history">
                     <i class="fas fa-desktop"></i><span>Lịch sử cấu hình PC</span>
                 </a>
             </li>
+
             <li class="nav-item"><span class="sb-group-label">Hỗ trợ</span></li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/user/support') ? 'active' : ''}" href="${pageContext.request.contextPath}/user/support">
+                <a class="nav-link ${fn:contains(currentURL, '/contact') || fn:contains(currentURL, '/user/support') ? 'active' : ''}" href="${sbGuest ? (sbCtx += '/contact') : (sbCtx += '/user/support')}">
                     <i class="fas fa-headset"></i><span>Hỗ trợ khách hàng</span>
                 </a>
             </li>
-            <li class="nav-item">
-                <a class="nav-link text-danger" href="${pageContext.request.contextPath}/auth?action=logout">
-                    <i class="fas fa-sign-out-alt"></i><span>Đăng xuất</span>
-                </a>
-            </li>
+            <c:choose>
+                <c:when test="${sbGuest}">
+                    <li class="nav-item">
+                        <a class="nav-link text-primary" href="${sbLogin}">
+                            <i class="fas fa-sign-in-alt"></i><span>Đăng nhập</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="${sbCtx}/auth?action=register">
+                            <i class="fas fa-user-plus"></i><span>Đăng ký</span>
+                        </a>
+                    </li>
+                </c:when>
+                <c:otherwise>
+                    <li class="nav-item">
+                        <a class="nav-link text-danger" href="${sbCtx}/auth?action=logout">
+                            <i class="fas fa-sign-out-alt"></i><span>Đăng xuất</span>
+                        </a>
+                    </li>
+                </c:otherwise>
+            </c:choose>
         </ul>
     </nav>
 
     <!-- Cột phải: nội dung chính (footer.jsp sẽ đóng các thẻ này) -->
     <div class="user-main">
         <div class="user-content ${requestScope.sidebarFlush ? 'p-0' : ''}">
-</c:if>

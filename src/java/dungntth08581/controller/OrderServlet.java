@@ -29,17 +29,35 @@ public class OrderServlet extends HttpServlet {
         return user;
     }
 
+    /** Đơn có nằm trong danh sách đơn khách vừa đặt ở phiên này không (CheckoutServlet ghi vào session "guestOrderIds"). */
+    private static boolean isGuestOrder(HttpServletRequest req, int orderId) {
+        HttpSession session = req.getSession(false);
+        Object v = (session == null) ? null : session.getAttribute("guestOrderIds");
+        if (v instanceof java.util.Set && ((java.util.Set<?>) v).contains(orderId)) return true;
+        // Mở lại trình duyệt: phiên mới, nhưng cookie GZ_GUEST_ORD (có chữ ký) vẫn nhớ các đơn đã đặt
+        return fourSome.util.GuestData.signedIds(req, fourSome.util.GuestData.ORDERS).contains(orderId);
+    }
+
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
-        Users user = requireLogin(request, response);
-        if (user == null) return;
+        service.releaseExpiredOrders();
+        Users user = (Users) request.getSession().getAttribute("loggedUser");
+        boolean guestView = (user == null);
         OrderService.OrderRow order = null;
-        try { order = service.getUserOrder(user.getUserId(), Integer.parseInt(request.getParameter("id"))); } catch (Exception ignored) { }
+        try {
+            int oid = Integer.parseInt(request.getParameter("id"));
+            if (user != null) {
+                order = service.getUserOrder(user.getUserId(), oid);
+            } else if (isGuestOrder(request, oid)) {
+                order = service.getAnyOrder(oid);   // khách chỉ xem được đơn do chính phiên này vừa đặt
+            }
+        } catch (Exception ignored) { }
         if (order == null) {
             request.getSession().setAttribute("error", "Không tìm thấy đơn hàng!");
-            response.sendRedirect(request.getContextPath() + "/user/order-history");
+            response.sendRedirect(request.getContextPath() + (guestView ? "/home" : "/user/order-history"));
             return;
         }
+        request.setAttribute("guestView", guestView);
         request.setAttribute("order", order);
         request.setAttribute("lines", service.getLines(order.getOrderId()));
         String[] pay = paymentService.paymentInfo(order.getOrderId());
@@ -65,11 +83,43 @@ public class OrderServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         request.setCharacterEncoding("UTF-8");
-        Users user = requireLogin(request, response);
-        if (user == null) return;
         HttpSession session = request.getSession();
+        Users user = (Users) session.getAttribute("loggedUser");
         int id = 0;
         try { id = Integer.parseInt(request.getParameter("id")); } catch (Exception ignored) { }
+        if (user == null) {
+            if (!isGuestOrder(request, id)) {
+                requireLogin(request, response);
+                return;
+            }
+            String action = request.getParameter("action");
+            if ("verifyOtp".equals(action)) {
+                String err = service.verifyCodOtp(id, null, request.getParameter("otp"));
+                if (err == null) session.setAttribute("message", "Xác thực OTP thành công! Đơn hàng đã được xác nhận.");
+                else session.setAttribute("error", err);
+            } else if ("cancel".equals(action)) {
+                OrderService.OrderRow gOrder = service.getAnyOrder(id);
+                if (gOrder != null) {
+                    String err = service.cancelByUser(gOrder.getUserId(), id, request.getParameter("reason"));
+                    if (err == null) session.setAttribute("message", "Đã hủy đơn hàng và hoàn lại giữ chỗ.");
+                    else session.setAttribute("error", err);
+                }
+            } else if ("pay".equals(action)) {
+                OrderService.OrderRow gOrder = service.getAnyOrder(id);
+                if (gOrder != null) {
+                    PaymentService.LinkResult lr = paymentService.createLink(gOrder.getUserId(), id, PaymentCallbackServlet.baseUrl(request));
+                    if (lr.url != null) { response.sendRedirect(lr.url); return; }
+                    session.setAttribute("error", lr.error);
+                }
+            }
+            response.sendRedirect(request.getContextPath() + "/order?id=" + id);
+            return;
+        }
+        if ("verifyOtp".equals(request.getParameter("action"))) {
+            String err = service.verifyCodOtp(id, user.getUserId(), request.getParameter("otp"));
+            if (err == null) session.setAttribute("message", "Xác thực OTP thành công! Đơn hàng đã được xác nhận.");
+            else session.setAttribute("error", err);
+        }
         if ("cancel".equals(request.getParameter("action"))) {
             String err = service.cancelByUser(user.getUserId(), id, request.getParameter("reason"));
             if (err == null) session.setAttribute("message", "Đã hủy đơn hàng."); else session.setAttribute("error", err);

@@ -55,7 +55,7 @@
 ### Tuần 2 – Module A (phần 2) + hiển thị cho khách (≈ 29h)
 - [x] `UploadApiServlet` (`/api/upload`): hỗ trợ upload ảnh (`<= 10MB`), video (`<= 50MB`) hoặc link media vào bảng `part_media` và đặt ảnh chính (`is_primary`) (UC 34–35); đã test `GET` và `POST` thành công.
 - [x] Cập nhật giá & giá khuyến mãi (UC 36–37) và thông số (UC 33) qua modal Sửa: đã test lưu được vào DB (thông số mới kiểm tra với CPU; các loại linh kiện khác cần test lại sau khi sửa lỗi multipart).
-- [ ] Tra cứu theo mã sản phẩm (UC 40).
+- [x] Tra cứu theo mã sản phẩm (UC 40): đã hỗ trợ tra cứu theo `product_code` qua `ProductService.findByProductCode`, lọc từ khóa `q` (`product_code LIKE ?`) và truy cập trực tiếp `/product?code=<SKU>` hoặc `/product?sku=<SKU>` (27/11/2026).
 - [x] `ProductServlet` + `list.jsp` + `detail.jsp`: đã có bộ lọc đa tiêu chí, sắp xếp, phân trang (`PaginationUtil`), hiển thị số lượng sẵn có và bộ chọn số lượng khi thêm vào giỏ / mua ngay.
 
 ### Tuần 3 – Module B: Kiểm tra tương thích (53,6h)
