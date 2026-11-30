@@ -243,28 +243,135 @@ public class SupplierService {
         }
         String sql = "UPDATE [supplier_returns] SET status = ? WHERE supplier_return_id = ?";
         try (Connection con = DBConnect.getConnection()) {
-            String current = null;
-            try (PreparedStatement ps = con.prepareStatement("SELECT status FROM [supplier_returns] WHERE supplier_return_id = ?")) {
-                ps.setInt(1, returnId);
-                try (ResultSet rs = ps.executeQuery()) { if (rs.next()) current = rs.getString(1); }
+            if (con == null) {
+                throw new SQLException("Không thể kết nối CSDL.");
             }
-            if (current == null) {
-                return false;
+            con.setAutoCommit(false);
+            try {
+                String current = null;
+                int partId = 0;
+                int qty = 0;
+                String defectType = "DEFECTIVE";
+                String returnCode = "";
+                try (PreparedStatement ps = con.prepareStatement(
+                        "SELECT status, part_id, quantity, defect_type, return_code FROM [supplier_returns] WHERE supplier_return_id = ?")) {
+                    ps.setInt(1, returnId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            current = rs.getString("status");
+                            partId = rs.getInt("part_id");
+                            qty = rs.getInt("quantity");
+                            defectType = rs.getString("defect_type");
+                            returnCode = rs.getString("return_code");
+                        }
+                    }
+                }
+                if (current == null) {
+                    con.rollback();
+                    return false;
+                }
+                if (current.equalsIgnoreCase(status)) {
+                    con.rollback();
+                    throw new IllegalStateException("Phiếu trả hàng đã ở trạng thái này rồi.");
+                }
+                if ("COMPLETED".equalsIgnoreCase(current) || "REJECTED".equalsIgnoreCase(current)) {
+                    con.rollback();
+                    throw new IllegalStateException("Phiếu trả hàng đã ở trạng thái cuối (Hoàn tất / Từ chối) nên không đổi lại được.");
+                }
+                if ("SENT".equalsIgnoreCase(current) && "PENDING".equals(status)) {
+                    con.rollback();
+                    throw new IllegalStateException("Phiếu đã gửi NCC, không thể quay lại trạng thái Chờ xử lý.");
+                }
+
+                if ("COMPLETED".equals(status) && qty > 0 && partId > 0) {
+                    deductStockForSupplierReturn(con, returnId, returnCode, partId, qty, defectType);
+                }
+
+                boolean ok;
+                try (PreparedStatement ps = con.prepareStatement(sql)) {
+                    ps.setString(1, status);
+                    ps.setInt(2, returnId);
+                    ok = ps.executeUpdate() > 0;
+                }
+                if (!ok) {
+                    con.rollback();
+                    return false;
+                }
+                con.commit();
+                return true;
+            } catch (Exception ex) {
+                con.rollback();
+                if (ex instanceof SQLException) {
+                    throw (SQLException) ex;
+                }
+                if (ex instanceof IllegalStateException) {
+                    throw (IllegalStateException) ex;
+                }
+                throw new SQLException("Lỗi cập nhật trạng thái phiếu trả hàng: " + ex.getMessage(), ex);
             }
-            if (current.equalsIgnoreCase(status)) {
-                throw new IllegalStateException("Phiếu trả hàng đã ở trạng thái này rồi.");
+        }
+    }
+
+    private void deductStockForSupplierReturn(Connection con, int returnId, String returnCode,
+                                              int partId, int qty, String defectType) throws SQLException {
+        int stockBefore = 0;
+        int reservedQty = 0;
+        int damagedBefore = 0;
+        boolean hasInv = false;
+        try (PreparedStatement ps = con.prepareStatement(
+                "SELECT stock_quantity, reserved_quantity, damaged_quantity FROM [inventory] WITH (UPDLOCK, ROWLOCK) WHERE part_id = ?")) {
+            ps.setInt(1, partId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    hasInv = true;
+                    stockBefore = rs.getInt("stock_quantity");
+                    reservedQty = rs.getInt("reserved_quantity");
+                    damagedBefore = rs.getInt("damaged_quantity");
+                }
             }
-            if ("COMPLETED".equalsIgnoreCase(current) || "REJECTED".equalsIgnoreCase(current)) {
-                throw new IllegalStateException("Phiếu trả hàng đã ở trạng thái cuối (Hoàn tất / Từ chối) nên không đổi lại được.");
+        }
+        int freeStock = Math.max(0, stockBefore - reservedQty - damagedBefore);
+        int actualDeduct = Math.min(qty, freeStock);
+        if (actualDeduct <= 0) {
+            throw new IllegalStateException("Không đủ tồn kho khả dụng (không bị giữ đơn/hỏng) để hoàn tất trả hàng NCC cho linh kiện #" + partId + ".");
+        }
+        int stockAfter = stockBefore - actualDeduct;
+        int damagedAfter = ("DAMAGED".equalsIgnoreCase(defectType) && damagedBefore >= actualDeduct)
+                ? (damagedBefore - actualDeduct) : damagedBefore;
+
+        if (hasInv) {
+            try (PreparedStatement ps = con.prepareStatement(
+                    "UPDATE [inventory] SET stock_quantity = ?, damaged_quantity = ?, updated_at = SYSDATETIME() WHERE part_id = ?")) {
+                ps.setInt(1, stockAfter);
+                ps.setInt(2, damagedAfter);
+                ps.setInt(3, partId);
+                ps.executeUpdate();
             }
-            if ("SENT".equalsIgnoreCase(current) && "PENDING".equals(status)) {
-                throw new IllegalStateException("Phiếu đã gửi NCC, không thể quay lại trạng thái Chờ xử lý.");
-            }
-            try (PreparedStatement ps = con.prepareStatement(sql)) {
-                ps.setString(1, status);
-                ps.setInt(2, returnId);
-                return ps.executeUpdate() > 0;
-            }
+        }
+
+        // Cập nhật trạng thái serial IN_STOCK tương ứng nếu có serial trong kho
+        String serialNextStatus = ("DEFECTIVE".equalsIgnoreCase(defectType) || "DAMAGED".equalsIgnoreCase(defectType))
+                ? "DEFECTIVE" : "RETURNED";
+        try (PreparedStatement psSn = con.prepareStatement(
+                "UPDATE [part_serials] SET status = ? WHERE serial_id IN ("
+                + "SELECT TOP (?) serial_id FROM [part_serials] WHERE part_id = ? AND status = 'IN_STOCK' ORDER BY imported_at ASC, serial_id ASC)")) {
+            psSn.setString(1, serialNextStatus);
+            psSn.setInt(2, actualDeduct);
+            psSn.setInt(3, partId);
+            psSn.executeUpdate();
+        }
+
+        String reasonText = "Trả hàng NCC theo phiếu " + (returnCode != null && !returnCode.isEmpty() ? returnCode : ("#" + returnId));
+        try (PreparedStatement psTx = con.prepareStatement(
+                "INSERT INTO [inventory_transactions] (part_id, transaction_type, quantity_change, quantity_before, quantity_after, reference_type, reference_id, reason, created_at, status) "
+                + "VALUES (?, 'SUPPLIER_RETURN', ?, ?, ?, 'SUPPLIER_RETURN', ?, ?, SYSDATETIME(), 'ACTIVE')")) {
+            psTx.setInt(1, partId);
+            psTx.setInt(2, -actualDeduct);
+            psTx.setInt(3, stockBefore);
+            psTx.setInt(4, stockAfter);
+            psTx.setInt(5, returnId);
+            psTx.setString(6, reasonText);
+            psTx.executeUpdate();
         }
     }
 

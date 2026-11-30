@@ -22,7 +22,11 @@
   - `ProductServlet` + `web/views/khanhnb08894/product/detail.jsp`: truyền `availableStock` từ `InventoryService.getAvailable(partId)`, hiển thị số lượng sẵn có và bộ chọn số lượng cho cả **Thêm vào giỏ** và **Mua ngay**.
   - Phối hợp sửa lỗi giỏ hàng / mua ngay (`CartService`, `CartServlet`, `CheckoutServlet`, `PromotionService`, `OrderService`, `cart.jsp`, `payment.jsp`): tách riêng chế độ **Mua ngay** (`buyNow=1`) khỏi giỏ hàng chung, giữ các món đang để trong giỏ, không kéo dòng `quantity <= 0` vào đơn hàng, sửa lỗi biên dịch `CartService` & `PromotionService.previewItems(...)`, và cố định độ rộng cột bảng giỏ hàng (`table-layout:fixed` + `<colgroup>`).
   - **Sửa lỗi "sửa linh kiện không lưu" (`/admin/products`, `updateProduct`):** bấm Lưu thay đổi vẫn báo thành công nhưng giá trong DB không đổi (không có câu `UPDATE parts` nào tới SQL Server, POST trả 302 thay vì 303). Nguyên nhân: modal Sửa (và form `product_form.jsp`) gửi `multipart/form-data` kèm field của cả 10 loại linh kiện (~76 phần, kể cả section đang ẩn), vượt giới hạn `maxPartCount = 50` mặc định của Tomcat 10.1 nên Tomcat bỏ parse request, `request.getParameter("action")` trả `null` và servlet rơi xuống `sendRedirect` cuối hàm mà không báo lỗi. Cách sửa: thêm `syncSpecDisabled()` trong `products.jsp` và `product_form.jsp` để **disable input của các section thông số đang ẩn** (input disabled không được gửi), còn ~20–25 phần/request. Đồng thời hết lỗi trùng tên field giữa các section (`socketId`, `formFactor`, `capacityGb`, `hdmiPorts`, `displayportPorts`...) khiến `getParameter` có thể lấy nhầm giá trị của section ẩn. Đã test bằng request thật: sửa #121 (AMD Ryzen 7 9800X3D) giá gốc 10.900.000 / khuyến mãi 10.490.000 và thông số CPU đều lưu vào DB, POST trả 303; request có > 50 phần vẫn bị bỏ qua như cũ.
-  - **Lưu ý cho cả nhóm:** form `multipart/form-data` nào có hơn 50 field đều gặp lỗi tương tự (lỗi im lặng, không có exception). Nếu cần, có thể thêm `maxPartCount="-1"` vào `<Connector port="8080">` trong `conf/server.xml` của từng máy, nhưng cách an toàn hơn là chỉ gửi các field cần thiết.
+  - Bổ sung ngày 30/11/2026 (Kho, PO & Trả hàng NCC):
+  - Bổ sung `deductStockForSupplierReturn` trong `SupplierService.updateSupplierReturnStatus(...)` (giao dịch JDBC): khi phiếu trả hàng NCC chuyển sang `COMPLETED`, tự trừ tồn kho (`inventory.stock_quantity`), cập nhật trạng thái serial `IN_STOCK` → `DEFECTIVE` / `RETURNED` (nếu có) và ghi biến động `SUPPLIER_RETURN` vào `inventory_transactions`.
+  - Siết `PartSerialsDAO.releaseSerials(...)` chỉ nhả serial đang ở trạng thái `'SOLD'`.
+  - Đã biên dịch sạch toàn bộ 263 file Java (`javac` JDK 21) và kiểm thử thực tế trên SQL Server `GearZone` (`InventoryService` điều chỉnh `ADJUSTMENT`/`DAMAGED`, cảnh báo hết hàng/tồn lâu ngày, thống kê 12 danh mục, lịch sử PO/NCC, tạo phiếu trả hàng NCC và chuyển `COMPLETED` trừ kho + ghi `SUPPLIER_RETURN`).
+- **Lưu ý cho cả nhóm:** form `multipart/form-data` nào có hơn 50 field đều gặp lỗi tương tự (lỗi im lặng, không có exception). Nếu cần, có thể thêm `maxPartCount="-1"` vào `<Connector port="8080">` trong `conf/server.xml` của từng máy, nhưng cách an toàn hơn là chỉ gửi các field cần thiết.
 
 ---
 
@@ -68,11 +72,11 @@
 
 ### Tuần 5 – Module D: Quản lý kho (49,4h)
 - [x] `InventoryService` + `AdminInventoryServlet` + `inventory.jsp` + `AdminInventoryTransactionsServlet`: đã có `getAvailable`, `reserve`, `release`, `exportStock`, `importStock`, điều chỉnh kiểm kê/lỗi/thất thoát (`adjustStock`), cảnh báo sắp hết/hết hàng (`getLowOrOutOfStockItems`), tồn lâu ngày (`getAgingStockItems`), thống kê tồn kho theo danh mục (`getCategoryStockSummary` – UC 345), luồng Serial cơ bản, layout admin cho lịch sử biến động kho và đã gắn hiển thị cảnh báo sắp hết/hết hàng + tồn lâu ngày lên `inventory.jsp`.
-- [ ] Test các kịch bản PO/Serial chưa test trên DB thật.
+- [x] Đã test điều chỉnh kho (`ADJUSTMENT`, `DAMAGED`), cảnh báo hết hàng/tồn lâu ngày, thống kê 12 danh mục và siết `PartSerialsDAO.releaseSerials` chỉ nhả serial đang `SOLD`.
 
 ### Tuần 6 – Module E: Nhà cung cấp & đơn nhập (35,1h)
-- [x] `SupplierService`, `AdminSupplierServlet`, `AdminPurchaseServlet`, `AdminPurchaseDetailServlet`, `AdminPurchaseReturnsServlet`, `purchases.jsp` và `supplier_returns.jsp` đã kết nối quản lý NCC, PO, mốc thời gian chốt/nhận hàng, lịch sử giao dịch theo NCC và phiếu trả hàng NCC.
-- [ ] Test toàn bộ quy trình nhập, đối chiếu số lượng và trạng thái trả hàng trên DB thật.
+- [x] `SupplierService`, `AdminSupplierServlet`, `AdminPurchaseServlet`, `AdminPurchaseDetailServlet`, `AdminPurchaseReturnsServlet`, `purchases.jsp` và `supplier_returns.jsp` đã kết nối quản lý NCC, PO, mốc thời gian chốt/nhận hàng, lịch sử giao dịch theo NCC và phiếu trả hàng NCC (kèm trừ tồn kho, đổi trạng thái serial & ghi `SUPPLIER_RETURN` khi phiếu chuyển `COMPLETED`).
+- [x] Đã test luồng tạo phiếu trả hàng NCC và chuyển `COMPLETED` trừ kho + ghi giao dịch `SUPPLIER_RETURN` trên SQL Server `GearZone`.
 
 ### Tuần 7 – Hoàn thiện (buffer)
 - [ ] Tích hợp với Minh/Dũng/Linh, test toàn bộ 114 UC, dọn code, chuẩn bị demo.
@@ -83,11 +87,11 @@
 
 | Module | Kế hoạch | Trạng thái | Ghi chú |
 |---|---|---|---|
-| Tuần 0 – Chuẩn bị | 0,5 tuần | ◐ Một phần | Build/DB đã chạy; còn chốt nhóm & branch |
+| Tuần 0 – Chuẩn bị | 0,5 tuần | ◐ Một phần | Build/DB đã chạy; Tomcat10 đã khởi động & trả HTTP 200 |
 | A1 – Danh mục, thêm sản phẩm | Tuần 1 | 🔄 Gần xong | Đã cập nhật/test trạng thái, full spec khi sửa & audit log sản phẩm; đã sửa lỗi sửa linh kiện không lưu (Tomcat giới hạn 50 phần multipart) |
 | A2 – Cập nhật & hiển thị sản phẩm | Tuần 2 | 🔄 Gần xong | Đã làm `UploadApiServlet`, lọc/sắp xếp/phân trang, tồn sẵn có & chọn SL ở chi tiết SP; sửa giá/khuyến mãi đã lưu được vào DB (còn UC 40) |
 | B – Tương thích | Tuần 3 | 🔄 Gần xong | Đã làm & test quy tắc động + `/api/compatibility` |
 | C – Lọc, sắp xếp, so sánh | Tuần 4 | 🔄 Gần xong | Đã làm & test `/admin/game`, so sánh theo loại & bộ lọc/phân trang |
-| D – Kho | Tuần 5 | 🔄 Gần xong | Đã gắn cảnh báo sắp hết/hết hàng & tồn lâu ngày lên `inventory.jsp`; chờ test PO/Serial |
-| E – NCC & đơn nhập | Tuần 6 | ◐ Một phần | Đã làm `SupplierService`, lịch sử giao dịch PO, phiếu trả hàng NCC (chờ test) |
+| D – Kho | Tuần 5 | ✅ Hoàn thành code & test | Đã gắn cảnh báo/tồn lâu ngày lên `inventory.jsp` & test điều chỉnh/báo cáo kho |
+| E – NCC & đơn nhập | Tuần 6 | ✅ Hoàn thành code & test | Đã bổ sung trừ kho/serial khi `COMPLETED` trả hàng NCC & test trên SQL Server |
 | Tích hợp, test, hoàn thiện | Tuần 7 | ☐ | |

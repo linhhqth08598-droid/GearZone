@@ -143,7 +143,14 @@ public class PartSerialsDAO {
 
     /** Nhả danh sách serial "SN1, SN2" từ SOLD về IN_STOCK (hủy đơn). */
     public void releaseSerials(Connection con, String serialCsv) throws SQLException {
-        for (String sn : splitSerials(serialCsv)) updateStatus(con, sn, "IN_STOCK");
+        try (PreparedStatement ps = con.prepareStatement(
+                "UPDATE part_serials SET status = 'IN_STOCK' WHERE serial_number = ? AND status = 'SOLD'")) {
+            for (String sn : splitSerials(serialCsv)) {
+                ps.setString(1, sn);
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
     }
 
     public static List<String> splitSerials(String csv) {
