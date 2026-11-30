@@ -8,6 +8,55 @@ import minhtbth08199.model.BuildPartItem;
 
 /** Danh mục dùng chung cho 11 slot Build PC; chỉ trả linh kiện còn bán và còn tồn. */
 public class BuildPartsDAO {
+    public List<Integer> findAvailableRamCapacities() {
+        return availableDistinctValues(findAvailableSpecMap("spec_ram", "capacity_gb", 3));
+    }
+
+    public List<Integer> findAvailableMonitorRefreshRates() {
+        return availableDistinctValues(findAvailableSpecMap("spec_monitor", "refresh_rate_hz", 10));
+    }
+
+    public List<Integer> findAvailableSsdCapacities() {
+        return availableDistinctValues(findAvailableSpecMap("spec_storage", "capacity_gb", 5));
+    }
+
+    public Map<Integer, Integer> findAvailableRamCapacitiesByPartId() {
+        return findAvailableSpecMap("spec_ram", "capacity_gb", 3);
+    }
+
+    public Map<Integer, Integer> findAvailableMonitorRefreshRatesByPartId() {
+        return findAvailableSpecMap("spec_monitor", "refresh_rate_hz", 10);
+    }
+
+    public Map<Integer, Integer> findAvailableSsdCapacitiesByPartId() {
+        return findAvailableSpecMap("spec_storage", "capacity_gb", 5);
+    }
+
+    private Map<Integer, Integer> findAvailableSpecMap(String specTable, String valueColumn, int categoryId) {
+        // Table and column names are private constants at the call sites above.
+        String sql = "SELECT p.part_id, s." + valueColumn + " AS spec_value FROM " + specTable + " s "
+                + "JOIN parts p ON p.part_id=s.part_id JOIN categories c ON c.category_id=p.category_id "
+                + "JOIN inventory i ON i.part_id=p.part_id "
+                + "WHERE p.category_id=? AND p.status='ACTIVE' AND c.status='ACTIVE' AND i.status='ACTIVE' "
+                + "AND s.status='ACTIVE' AND i.stock_quantity-i.reserved_quantity>0 "
+                + "AND s." + valueColumn + ">0 ORDER BY spec_value";
+        Map<Integer, Integer> valuesByPart = new LinkedHashMap<>();
+        try (Connection c = DBConnect.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setInt(1, categoryId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) valuesByPart.put(rs.getInt("part_id"), rs.getInt("spec_value"));
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Không thể tải thông số linh kiện đang còn hàng", e);
+        }
+        return valuesByPart;
+    }
+
+    private List<Integer> availableDistinctValues(Map<Integer, Integer> valuesByPart) {
+        TreeSet<Integer> values = new TreeSet<>(valuesByPart.values());
+        return new ArrayList<>(values);
+    }
+
     public List<Parts> findAvailable(int categoryId, String keyword, int limit) {
         if (categoryId < 1 || categoryId > 11) {
             throw new IllegalArgumentException("Loại linh kiện không hợp lệ");
@@ -106,8 +155,10 @@ public class BuildPartsDAO {
     }
 
     public List<BuildPartItem> findSelectedByBuildId(int buildId) {
-        String sql = "SELECT d.part_id, p.category_id, p.part_name, d.quantity, d.unit_price "
+        String sql = "SELECT d.part_id, p.category_id, p.part_name, d.quantity, d.unit_price, "
+                + "COALESCE(i.stock_quantity-i.reserved_quantity,0) AS available_quantity "
                 + "FROM pc_build_details d JOIN parts p ON p.part_id = d.part_id "
+                + "LEFT JOIN inventory i ON i.part_id=p.part_id AND i.status='ACTIVE' "
                 + "WHERE d.build_id = ? AND d.status = 'ACTIVE' ORDER BY p.category_id, p.part_name";
         List<BuildPartItem> result = new ArrayList<>();
         try (Connection c = DBConnect.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
@@ -117,13 +168,40 @@ public class BuildPartsDAO {
                     BuildPartItem item = new BuildPartItem();
                     item.setPartId(rs.getInt("part_id")); item.setCategoryId(rs.getInt("category_id"));
                     item.setPartName(rs.getString("part_name")); item.setQuantity(rs.getInt("quantity"));
-                    item.setUnitPrice(rs.getDouble("unit_price")); result.add(item);
+                    item.setUnitPrice(rs.getDouble("unit_price"));
+                    item.setAvailableQuantity(Math.max(0, rs.getInt("available_quantity")));
+                    result.add(item);
                 }
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Không thể đọc linh kiện đã chọn", e);
         }
         return result;
+    }
+
+    /** Average active FPS benchmark for the selected games and VGA. Empty map means no benchmark data exists. */
+    public Map<Integer, Integer> findAverageFpsByVga(List<Integer> gameIds, String resolution, String graphicsPreset) {
+        Map<Integer, Integer> scores = new HashMap<>();
+        if (gameIds == null || gameIds.isEmpty()) return scores;
+        StringBuilder placeholders = new StringBuilder();
+        for (int i = 0; i < gameIds.size(); i++) {
+            if (i > 0) placeholders.append(',');
+            placeholders.append('?');
+        }
+        String sql = "SELECT vga_part_id, CAST(AVG(CAST(avg_fps AS FLOAT)) AS INT) AS avg_fps "
+                + "FROM game_fps_benchmarks WHERE status='ACTIVE' AND LOWER(resolution)=LOWER(?) "
+                + "AND UPPER(graphics_preset)=UPPER(?) AND game_id IN (" + placeholders + ") GROUP BY vga_part_id";
+        try (Connection c = DBConnect.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, resolution);
+            ps.setString(2, graphicsPreset);
+            for (int i = 0; i < gameIds.size(); i++) ps.setInt(i + 3, gameIds.get(i));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) scores.put(rs.getInt("vga_part_id"), rs.getInt("avg_fps"));
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Không thể đọc dữ liệu benchmark FPS", e);
+        }
+        return scores;
     }
 
     private Parts map(ResultSet r) throws SQLException {

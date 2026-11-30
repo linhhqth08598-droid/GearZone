@@ -10,6 +10,8 @@ import jakarta.servlet.http.HttpSession;
 import fourSome.model.PcBuilds;
 import fourSome.model.Users;
 import java.util.LinkedHashSet;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import minhtbth08199.service.BuildPCService;
 import dungntth08581.service.CartService;
@@ -27,7 +29,9 @@ public class BuildPCServlet extends HttpServlet {
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         request.setAttribute("fpsOptions", recommendService.availableMonitorRefreshRates());
         request.setAttribute("ramOptions", recommendService.availableRamSizes());
-        request.setAttribute("games", gameService.getActiveGames());
+        request.setAttribute("assemblyAtStoreFee", dungntth08581.service.AssemblyService.feeOf(dungntth08581.service.AssemblyService.AT_STORE));
+        request.setAttribute("assemblyDeliveryFee", dungntth08581.service.AssemblyService.feeOf(dungntth08581.service.AssemblyService.DELIVER));
+        request.setAttribute("games", getQuickGames());
         Object gameBuildError = request.getSession().getAttribute("gameBuildError");
         if (gameBuildError != null) {
             request.setAttribute("gameBuildError", gameBuildError);
@@ -45,9 +49,37 @@ public class BuildPCServlet extends HttpServlet {
         request.getRequestDispatcher("/views/minhtbth08199/buildpc/custom.jsp").forward(request, response);
     }
 
+    private List<fourSome.model.Games> getQuickGames() {
+        List<fourSome.model.Games> quickGames = new ArrayList<>();
+        for (fourSome.model.Games game : gameService.getActiveGames()) {
+            String name = game.getGameName() == null ? "" : game.getGameName().toLowerCase(java.util.Locale.ROOT);
+            if (name.contains("valorant") || "lol".equals(name) || name.contains("liên minh")
+                    || name.contains("league of legends") || "cs2".equals(name)
+                    || name.contains("counter-strike 2") || name.contains("counter strike 2")) {
+                quickGames.add(game);
+            }
+        }
+        return quickGames;
+    }
+
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         Users user = (Users) request.getSession().getAttribute("loggedUser");
+        if ("copyShared".equals(request.getParameter("action"))) {
+            String token = request.getParameter("token");
+            PcBuilds source = service.getShared(token);
+            if (source == null) { response.sendError(HttpServletResponse.SC_NOT_FOUND, "Cấu hình chia sẻ không tồn tại"); return; }
+            PcBuilds copy = service.create(user == null ? null : user.getUserId(), "Bản sao - " + source.getBuildName(), source.getEstimatedBudget());
+            boolean skipped = false;
+            for (var item : service.getSelectedParts(source.getBuildId())) {
+                if (item.getAvailableQuantity() < item.getQuantity()) { skipped = true; continue; }
+                service.setPart(copy.getBuildId(), item.getPartId(), item.getQuantity());
+            }
+            if (user == null) guestBuildIds(request.getSession()).add(copy.getBuildId());
+            if (skipped) request.getSession().setAttribute("message", "Đã sao chép phần linh kiện còn hàng; linh kiện thiếu tồn cần chọn lại.");
+            response.sendRedirect(request.getContextPath() + "/build-pc?buildId=" + copy.getBuildId());
+            return;
+        }
         if ("addToCart".equals(request.getParameter("action"))) {
             if (user == null) {
                 request.getSession().setAttribute("redirectAfterLogin", request.getContextPath() + "/build-pc?buildId=" + request.getParameter("buildId"));
