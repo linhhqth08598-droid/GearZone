@@ -5,7 +5,6 @@ import fourSome.model.Parts;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.TreeSet;
 import java.util.HashMap;
 import java.util.Map;
 import linhhqth08598.service.BudgetTierService;
@@ -22,35 +21,52 @@ public class RecommendPCService {
     private static final String[] REQUIRED_LABELS = {"CPU", "Mainboard", "RAM", "Card đồ họa", "SSD", "Nguồn", "Màn hình"};
 
     public List<Integer> availableRamSizes() {
-        TreeSet<Integer> values = new TreeSet<>(java.util.Arrays.asList(8, 16, 32, 64, 128, 256));
-        for (Parts p : catalog.findAvailable(3, "", 5000)) {
-            int size = ramSize(p.getPartName());
-            if (size > 0 && size <= 256) values.add(size);
-        }
-        return new ArrayList<>(values);
+        return catalog.findAvailableRamCapacities();
     }
 
     public List<Integer> availableMonitorRefreshRates() {
-        TreeSet<Integer> values = new TreeSet<>(java.util.Arrays.asList(360, 520, 1000));
-        for (Parts p : catalog.findAvailable(10, "", 5000)) {
-            int hz = monitorHz(p.getPartName());
-            if (hz > 0) values.add(hz);
-        }
-        return new ArrayList<>(values);
+        return catalog.findAvailableMonitorRefreshRates();
+    }
+
+    public List<Integer> availableSsdCapacities() {
+        return catalog.findAvailableSsdCapacities();
     }
 
     public List<Parts> recommend(double budget, String purpose, String priority, String game, int ramGb, int fps) {
+        return recommend(budget, purpose, priority, game, ramGb, fps, List.of(), "1080p", "HIGH", 0, false, "ANY");
+    }
+
+    public List<Parts> recommend(double budget, String purpose, String priority, String game, int ramGb, int fps,
+                                 List<Integer> gameIds, String resolution, String graphicsPreset, int storageGb,
+                                 boolean wantsRgb, String designStyle) {
         if (budget < 3_000_000) throw new IllegalArgumentException("Ngân sách quá thấp để đề xuất cấu hình.");
         double[] weights = resolveWeights(budget, purpose, priority, game);
         if (ramGb < 1 || ramGb > 256) throw new IllegalArgumentException("Dung lượng RAM hỗ trợ tối đa 256 GB.");
+        Map<Integer, Integer> ramCapacityByPart = catalog.findAvailableRamCapacitiesByPartId();
+        Map<Integer, Integer> refreshRateByPart = catalog.findAvailableMonitorRefreshRatesByPartId();
+        Map<Integer, Integer> ssdCapacityByPart = catalog.findAvailableSsdCapacitiesByPartId();
+        Map<Integer, Integer> benchmarkByVga = catalog.findAverageFpsByVga(gameIds, resolution, graphicsPreset);
         int[] required = REQUIRED_CATS;
         String[] labels = REQUIRED_LABELS;
         Map<Integer, List<Parts>> candidatesByCat = new HashMap<>();
         Map<Integer, Double> minPriceByCat = new HashMap<>();
         for (int req : required) {
             List<Parts> list = catalog.findAvailable(req, "", 5000);
+            if (req == 5 && storageGb > 0) list.removeIf(part -> ssdCapacityByPart.getOrDefault(part.getPartId(), 0) < storageGb);
+            if (req == 4) {
+                for (Parts part : list) {
+                    Integer benchmark = benchmarkByVga.get(part.getPartId());
+                    if (benchmark != null && benchmark > 0) part.setGamingPerformanceScore(benchmark);
+                }
+            }
+            for (Parts part : list) {
+                int preferenceBoost = wantsRgb && Boolean.TRUE.equals(part.getIsRgb()) ? 1 : 0;
+                if (matchesDesignStyle(part.getPartName(), designStyle)) preferenceBoost++;
+                if (preferenceBoost > 0) part.setGamingPerformanceScore(
+                        (part.getGamingPerformanceScore() == null ? 0 : part.getGamingPerformanceScore()) + preferenceBoost);
+            }
             candidatesByCat.put(req, list);
-            minPriceByCat.put(req, minimumPrice(list, req, ramGb, fps));
+            minPriceByCat.put(req, minimumPrice(list, req, ramGb, fps, ramCapacityByPart, refreshRateByPart));
         }
         double ramReserve = minPriceByCat.get(3);
         double monitorReserve = minPriceByCat.get(10);
@@ -67,13 +83,16 @@ public class RecommendPCService {
         if (totalMinRequired > budget) {
             throw new IllegalArgumentException("Ngân sách hiện tại chưa đủ để ghép đủ 7/7 linh kiện bắt buộc (tối thiểu cần khoảng " + formatVnd(totalMinRequired) + ").");
         }
-        return assembleBuild(budget, weights, priority, ramGb, fps, required, labels, candidatesByCat, minPriceByCat);
+        return assembleBuild(budget, weights, priority, ramGb, fps, required, labels,
+                candidatesByCat, minPriceByCat, ramCapacityByPart, refreshRateByPart);
     }
 
     private List<Parts> assembleBuild(double budget, double[] weights, String priority, int ramGb, int fps,
                                       int[] required, String[] labels,
                                       Map<Integer, List<Parts>> candidatesByCat,
-                                      Map<Integer, Double> minPriceByCat) {
+                                      Map<Integer, Double> minPriceByCat,
+                                      Map<Integer, Integer> ramCapacityByPart,
+                                      Map<Integer, Integer> refreshRateByPart) {
         List<Parts> picked = new ArrayList<>();
         Map<Integer, Parts> byCategory = new HashMap<>();
         double used = 0;
@@ -88,24 +107,15 @@ public class RecommendPCService {
             Parts choice = null;
             for (Parts p : candidates) {
                 double price = price(p);
-                if (cat == 3 && ramSize(p.getPartName()) != ramGb) continue;
-                if (cat == 10 && monitorHz(p.getPartName()) < fps) continue;
+                if (!matchesRequestedSpecs(cat, p, ramGb, fps, ramCapacityByPart, refreshRateByPart)) continue;
                 if (!fitsCompatibility(cat, p, byCategory)) continue;
                 if (price <= Math.min(cap, availableForPart) && betterChoice(cat, p, choice, budget)) choice=p;
             }
             // Keep the selected RAM capacity and requested display refresh rate even in fallback.
             if (choice == null) for (Parts p : candidates) {
                 double price = price(p);
-                if (cat == 3 && ramSize(p.getPartName()) != ramGb) continue;
-                if (cat == 10 && monitorHz(p.getPartName()) < fps) continue;
+                if (!matchesRequestedSpecs(cat, p, ramGb, fps, ramCapacityByPart, refreshRateByPart)) continue;
                 if (!fitsCompatibility(cat, p, byCategory)) continue;
-                if (price <= availableForPart && betterChoice(cat, p, choice, budget)) choice=p;
-            }
-            // Nếu ngân sách còn dư sau khi đã thử lọc chặt, nới điều kiện tương thích nhẹ cho các linh kiện chưa ghép được
-            if (choice == null) for (Parts p : candidates) {
-                double price = price(p);
-                if (cat == 3 && ramSize(p.getPartName()) != ramGb) continue;
-                if (cat == 10 && monitorHz(p.getPartName()) < fps) continue;
                 if (price <= availableForPart && betterChoice(cat, p, choice, budget)) choice=p;
             }
             if (choice != null && price(choice) <= budget-used) {
@@ -120,9 +130,12 @@ public class RecommendPCService {
                 carryOver += baseCap;
             }
         }
-        used = ensureAllRequiredPicked(picked, byCategory, required, candidatesByCat, budget, used, ramGb, fps);
-        upgradeWithRemainingBudget(picked, byCategory, required, candidatesByCat, budget, used, priority, ramGb, fps);
-        used = ensureAllRequiredPicked(picked, byCategory, required, candidatesByCat, budget, totalPickedPrice(picked), ramGb, fps);
+        used = ensureAllRequiredPicked(picked, byCategory, required, candidatesByCat, budget, used,
+                ramGb, fps, ramCapacityByPart, refreshRateByPart);
+        upgradeWithRemainingBudget(picked, byCategory, required, candidatesByCat, budget, used,
+                priority, ramGb, fps, ramCapacityByPart, refreshRateByPart);
+        used = ensureAllRequiredPicked(picked, byCategory, required, candidatesByCat, budget,
+                totalPickedPrice(picked), ramGb, fps, ramCapacityByPart, refreshRateByPart);
         fitPsuToSelectedLoad(picked, byCategory, candidatesByCat, budget);
         logBuildDiagnostic(budget, used, byCategory, required, labels);
         if (picked.isEmpty()) throw new IllegalStateException("Không tìm thấy linh kiện còn hàng phù hợp ngân sách này.");
@@ -205,7 +218,9 @@ public class RecommendPCService {
 
     private double ensureAllRequiredPicked(List<Parts> picked, Map<Integer, Parts> byCategory,
                                           int[] required, Map<Integer, List<Parts>> candidatesByCat,
-                                          double budget, double used, int ramGb, int fps) {
+                                          double budget, double used, int ramGb, int fps,
+                                          Map<Integer, Integer> ramCapacityByPart,
+                                          Map<Integer, Integer> refreshRateByPart) {
         double currentUsed = used;
         for (int req : required) {
             if (byCategory.containsKey(req)) continue;
@@ -215,22 +230,10 @@ public class RecommendPCService {
             for (Parts p : candidates) {
                 double pPrice = price(p);
                 if (pPrice > rem) continue;
-                if (req == 3 && ramSize(p.getPartName()) != ramGb) continue;
-                if (req == 10 && monitorHz(p.getPartName()) < fps) continue;
+                if (!matchesRequestedSpecs(req, p, ramGb, fps, ramCapacityByPart, refreshRateByPart)) continue;
                 if (!fitsCompatibility(req, p, byCategory)) continue;
                 if (best == null || score(p) > score(best) || (score(p) == score(best) && pPrice < price(best))) {
                     best = p;
-                }
-            }
-            if (best == null) {
-                for (Parts p : candidates) {
-                    double pPrice = price(p);
-                    if (pPrice > rem) continue;
-                    if (req == 3 && ramSize(p.getPartName()) != ramGb) continue;
-                    if (req == 10 && monitorHz(p.getPartName()) < fps) continue;
-                    if (best == null || pPrice < price(best)) {
-                        best = p;
-                    }
                 }
             }
             if (best != null) {
@@ -256,16 +259,6 @@ public class RecommendPCService {
             }
         }
         return count;
-    }
-
-    private Parts minimumCandidate(List<Parts> parts, int category, int ramGb, int fps) {
-        Parts best = null;
-        for (Parts p : parts) {
-            if (category == 3 && ramSize(p.getPartName()) != ramGb) continue;
-            if (category == 10 && monitorHz(p.getPartName()) < fps) continue;
-            if (best == null || price(p) < price(best)) best = p;
-        }
-        return best;
     }
 
     private double[] resolveWeights(double budget, String purpose, String priority, String game) {
@@ -315,7 +308,9 @@ public class RecommendPCService {
 
     private void upgradeWithRemainingBudget(List<Parts> picked, Map<Integer, Parts> byCategory,
                                             int[] required, Map<Integer, List<Parts>> candidatesByCat,
-                                            double budget, double used, String priority, int ramGb, int fps) {
+                                            double budget, double used, String priority, int ramGb, int fps,
+                                            Map<Integer, Integer> ramCapacityByPart,
+                                            Map<Integer, Integer> refreshRateByPart) {
         if ("cost".equals(priority)) return;
         double remaining = budget - used;
         if (remaining < 1_000_000) return;
@@ -332,7 +327,8 @@ public class RecommendPCService {
             double minNeededForOtherMissing = 0;
             for (int req : required) {
                 if (req == cat || byCategory.containsKey(req)) continue;
-                double mp = minimumPrice(candidatesByCat.getOrDefault(req, catalog.findAvailable(req, "", 5000)), req, ramGb, fps);
+                double mp = minimumPrice(candidatesByCat.getOrDefault(req, catalog.findAvailable(req, "", 5000)),
+                        req, ramGb, fps, ramCapacityByPart, refreshRateByPart);
                 if (Double.isFinite(mp)) minNeededForOtherMissing += mp;
             }
             double usableRemaining = remaining - minNeededForOtherMissing;
@@ -345,8 +341,7 @@ public class RecommendPCService {
             for (Parts p : candidates) {
                 double pPrice = price(p);
                 if (pPrice <= currentPrice || pPrice > maxAllowed) continue;
-                if (cat == 3 && ramSize(p.getPartName()) != ramGb) continue;
-                if (cat == 10 && monitorHz(p.getPartName()) < fps) continue;
+                if (!matchesRequestedSpecs(cat, p, ramGb, fps, ramCapacityByPart, refreshRateByPart)) continue;
 
                 Map<Integer, Parts> trial = new HashMap<>(byCategory);
                 trial.remove(cat);
@@ -399,21 +394,26 @@ public class RecommendPCService {
             }
             if (selected.containsKey(3)) {
                 Parts ram = selected.get(3);
-                String ramDdr = ddrType(ram.getPartName());
-                String boardDdr = ddrType(candidate.getPartName());
-                if (ramDdr != null && boardDdr != null) return ramDdr.equals(boardDdr);
-                if (catalog.hasCompatibilitySpecs(3, ram.getPartId()) && catalog.hasCompatibilitySpecs(2, candidate.getPartId())
-                        && !catalog.isRamMainboardCompatible(ram.getPartId(), candidate.getPartId())) return false;
+                boolean haveRamAndBoardSpecs = catalog.hasCompatibilitySpecs(3, ram.getPartId())
+                        && catalog.hasCompatibilitySpecs(2, candidate.getPartId());
+                if (haveRamAndBoardSpecs) {
+                    if (!catalog.isRamMainboardCompatible(ram.getPartId(), candidate.getPartId())) return false;
+                } else {
+                    String ramDdr = ddrType(ram.getPartName());
+                    String boardDdr = ddrType(candidate.getPartName());
+                    if (ramDdr != null && boardDdr != null && !ramDdr.equals(boardDdr)) return false;
+                }
             }
             return true;
         }
         if (category == 3 && selected.containsKey(2)) {
             Parts board = selected.get(2);
+            if (catalog.hasCompatibilitySpecs(3, candidate.getPartId()) && catalog.hasCompatibilitySpecs(2, board.getPartId())) {
+                return catalog.isRamMainboardCompatible(candidate.getPartId(), board.getPartId());
+            }
             String ramDdr = ddrType(candidate.getPartName());
             String boardDdr = ddrType(board.getPartName());
-            if (ramDdr != null && boardDdr != null) return ramDdr.equals(boardDdr);
-            if (!catalog.hasCompatibilitySpecs(3, candidate.getPartId()) || !catalog.hasCompatibilitySpecs(2, board.getPartId())) return true;
-            return catalog.isRamMainboardCompatible(candidate.getPartId(), board.getPartId());
+            return ramDdr == null || boardDdr == null || ramDdr.equals(boardDdr);
         }
         if (category == 7 && selected.containsKey(1) && selected.containsKey(4)
                 && catalog.hasCompatibilitySpecs(7, candidate.getPartId())) {
@@ -429,19 +429,31 @@ public class RecommendPCService {
         return null;
     }
     private int score(Parts p) { return p.getGamingPerformanceScore()==null ? 0 : p.getGamingPerformanceScore(); }
-    private int ramSize(String name) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)(\\d+)\\s*GB").matcher(name == null ? "" : name);
-        return m.find() ? Integer.parseInt(m.group(1)) : -1;
+    private boolean matchesDesignStyle(String partName, String style) {
+        if (partName == null || style == null || "ANY".equals(style)) return false;
+        String name = partName.toLowerCase(java.util.Locale.ROOT);
+        return switch (style) {
+            case "MINIMAL" -> name.contains("minimal") || name.contains("compact") || name.contains("mini");
+            case "BLACK" -> name.contains("black") || name.contains("đen");
+            case "WHITE" -> name.contains("white") || name.contains("trắng");
+            case "RGB" -> name.contains("rgb") || name.contains("argb");
+            default -> false;
+        };
     }
-    private int monitorHz(String name) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)(\\d+)\\s*Hz").matcher(name == null ? "" : name);
-        return m.find() ? Integer.parseInt(m.group(1)) : -1;
+    private boolean matchesRequestedSpecs(int category, Parts part, int ramGb, int fps,
+                                          Map<Integer, Integer> ramCapacityByPart,
+                                          Map<Integer, Integer> refreshRateByPart) {
+        if (category == 3) return ramCapacityByPart.getOrDefault(part.getPartId(), -1) == ramGb;
+        if (category == 10) return refreshRateByPart.getOrDefault(part.getPartId(), -1) >= fps;
+        return true;
     }
-    private double minimumPrice(List<Parts> parts, int category, int ramGb, int fps) {
+
+    private double minimumPrice(List<Parts> parts, int category, int ramGb, int fps,
+                                Map<Integer, Integer> ramCapacityByPart,
+                                Map<Integer, Integer> refreshRateByPart) {
         double minimum = Double.POSITIVE_INFINITY;
         for (Parts p : parts) {
-            if (category == 3 && ramSize(p.getPartName()) != ramGb) continue;
-            if (category == 10 && monitorHz(p.getPartName()) < fps) continue;
+            if (!matchesRequestedSpecs(category, p, ramGb, fps, ramCapacityByPart, refreshRateByPart)) continue;
             minimum = Math.min(minimum, price(p));
         }
         return minimum;

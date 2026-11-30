@@ -24,10 +24,16 @@ public class BuildPCService {
     private final CompatibilityService compatibility = new CompatibilityService();
 
     public PcBuilds create(Integer userId, String name) {
+        return create(userId, name, null);
+    }
+
+    public PcBuilds create(Integer userId, String name, Double estimatedBudget) {
+        if (estimatedBudget != null && (!Double.isFinite(estimatedBudget) || estimatedBudget < 0 || estimatedBudget > 500_000_000))
+            throw new IllegalArgumentException("Ngân sách cấu hình không hợp lệ");
         String safeName = name == null || name.trim().isEmpty() ? "Cấu hình mới" : name.trim();
         try (Connection con = DBConnect.getConnection()) {
             con.setAutoCommit(false);
-            try { int id = builds.create(con, userId, safeName, token()); builds.updateTotal(con, id); con.commit(); return builds.findById(id); }
+            try { int id = builds.create(con, userId, safeName, token(), estimatedBudget); builds.updateTotal(con, id); con.commit(); return builds.findById(id); }
             catch (Exception e) { con.rollback(); throw e; }
         } catch (Exception e) { throw new IllegalStateException("Không thể tạo cấu hình", e); }
     }
@@ -52,6 +58,7 @@ public class BuildPCService {
     }
     public PcBuilds get(int buildId) { return builds.findById(buildId); }
     public PcBuilds getShared(String token) { return token == null ? null : builds.findByShareToken(token); }
+    public boolean isAvailablePart(int partId) { return parts.findAvailableById(partId) != null; }
     public List<PcBuildDetails> getDetails(int buildId) { return details.findByBuildId(buildId); }
     public List<minhtbth08199.model.BuildPartItem> getSelectedParts(int buildId) { return parts.findSelectedByBuildId(buildId); }
     public boolean delete(int buildId, Integer userId) { return builds.softDelete(buildId, userId); }

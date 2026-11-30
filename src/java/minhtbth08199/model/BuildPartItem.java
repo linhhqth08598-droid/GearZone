@@ -7,6 +7,7 @@ public class BuildPartItem {
     private String partName;
     private int quantity;
     private double unitPrice;
+    private int availableQuantity;
 
     public int getPartId() { return partId; }
     public void setPartId(int partId) { this.partId = partId; }
@@ -18,4 +19,6 @@ public class BuildPartItem {
     public void setQuantity(int quantity) { this.quantity = quantity; }
     public double getUnitPrice() { return unitPrice; }
     public void setUnitPrice(double unitPrice) { this.unitPrice = unitPrice; }
+    public int getAvailableQuantity() { return availableQuantity; }
+    public void setAvailableQuantity(int availableQuantity) { this.availableQuantity = availableQuantity; }
 }

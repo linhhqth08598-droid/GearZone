@@ -87,13 +87,20 @@ public class BuildApiServlet extends HttpServlet {
     private String stateJson(int buildId) {
         if (builds.get(buildId) == null) throw new IllegalArgumentException("Cấu hình không tồn tại");
         List<BuildPartItem> selectedParts = builds.getSelectedParts(buildId);
-        StringBuilder json = new StringBuilder("{\"totalPrice\":").append(builds.get(buildId).getTotalPrice()).append(",\"items\":[");
+        PcBuilds currentBuild = builds.get(buildId);
+        StringBuilder json = new StringBuilder("{\"totalPrice\":").append(currentBuild.getTotalPrice())
+                .append(",\"estimatedBudget\":").append(currentBuild.getEstimatedBudget() == null ? "null" : currentBuild.getEstimatedBudget())
+                .append(",\"items\":[");
         Map<String, Integer> ids = new HashMap<>();
+        Map<Integer, Double> categoryTotals = new java.util.TreeMap<>();
         for (BuildPartItem item : selectedParts) {
             if (json.charAt(json.length() - 1) != '[') json.append(',');
             json.append("{\"id\":").append(item.getPartId()).append(",\"categoryId\":").append(item.getCategoryId())
                 .append(",\"name\":\"").append(escape(item.getPartName())).append("\",\"quantity\":").append(item.getQuantity())
-                .append(",\"price\":").append(item.getUnitPrice()).append('}');
+                .append(",\"price\":").append(item.getUnitPrice())
+                .append(",\"availableQuantity\":").append(item.getAvailableQuantity())
+                .append(",\"stockShortage\":").append(item.getAvailableQuantity() < item.getQuantity()).append('}');
+            categoryTotals.merge(item.getCategoryId(), item.getUnitPrice() * item.getQuantity(), Double::sum);
             String key = switch (item.getCategoryId()) {
                 case 1 -> "cpu"; case 2 -> "main"; case 3 -> "ram"; case 4 -> "vga";
                 case 7 -> "psu"; case 8 -> "case"; case 9 -> "cooler"; default -> null;
@@ -108,7 +115,13 @@ public class BuildApiServlet extends HttpServlet {
                 result.addWarning("Thiếu dữ liệu kỹ thuật của " + item.getPartName() + "; chưa thể xác nhận đầy đủ tính tương thích.");
             }
         }
-        json.append("],\"compatibility\":{\"compatible\":").append(result.isCompatible())
+        boolean inventoryReady = selectedParts.stream().allMatch(item -> item.getAvailableQuantity() >= item.getQuantity());
+        json.append("],\"categoryTotals\":[");
+        for (Map.Entry<Integer, Double> entry : categoryTotals.entrySet()) {
+            if (json.charAt(json.length() - 1) != '[') json.append(',');
+            json.append("{\"categoryId\":").append(entry.getKey()).append(",\"amount\":").append(entry.getValue()).append('}');
+        }
+        json.append("],\"inventoryReady\":").append(inventoryReady).append(",\"compatibility\":{\"compatible\":").append(result.isCompatible())
             .append(",\"errors\":").append(stringArray(result.getErrors()))
             .append(",\"warnings\":").append(stringArray(result.getWarnings())).append("}}");
         return json.toString();

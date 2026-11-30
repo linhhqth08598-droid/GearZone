@@ -15,6 +15,8 @@ public class PcBuildsDAO {
         obj.setBuildName(rs.getString("build_name"));
         obj.setShareToken(rs.getString("share_token"));
         obj.setTotalPrice(rs.getDouble("total_price"));
+        double estimatedBudget = rs.getDouble("estimated_budget");
+        obj.setEstimatedBudget(rs.wasNull() ? null : estimatedBudget);
         obj.setIsCompatible(rs.getBoolean("is_compatible"));
         obj.setStatus(rs.getString("status"));
         obj.setCreatedAt(rs.getTimestamp("created_at"));
@@ -50,10 +52,16 @@ public class PcBuildsDAO {
     }
 
     public int create(Connection con, Integer userId, String name, String token) throws SQLException {
-        String sql = "INSERT INTO pc_builds (user_id, build_name, share_token, total_price, is_compatible, status) VALUES (?, ?, ?, 0, 1, 'DRAFT')";
+        return create(con, userId, name, token, null);
+    }
+
+    public int create(Connection con, Integer userId, String name, String token, Double estimatedBudget) throws SQLException {
+        String sql = "INSERT INTO pc_builds (user_id, build_name, share_token, estimated_budget, total_price, is_compatible, status) VALUES (?, ?, ?, ?, 0, 1, 'DRAFT')";
         try (PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             if (userId == null) ps.setNull(1, Types.INTEGER); else ps.setInt(1, userId);
-            ps.setString(2, name); ps.setString(3, token); ps.executeUpdate();
+            ps.setString(2, name); ps.setString(3, token);
+            if (estimatedBudget == null) ps.setNull(4, Types.DECIMAL); else ps.setDouble(4, estimatedBudget);
+            ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) { if (keys.next()) return keys.getInt(1); }
         }
         throw new SQLException("Không nhận được build_id mới");
