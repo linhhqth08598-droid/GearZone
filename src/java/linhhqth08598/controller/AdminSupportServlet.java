@@ -31,6 +31,7 @@ public class AdminSupportServlet extends HttpServlet {
         tickets = page.slice(tickets);
         request.setAttribute("pagination", page);
         request.setAttribute("ticketsList", tickets);
+        request.setAttribute("ticketMessagesMap", supportService.getMessagesMapForTickets(tickets));
         request.setAttribute("siteContactInfo", new SiteContactInfoDAO().getActiveInfo());
         request.getRequestDispatcher("/views/linhhqth08598/admin/support.jsp").forward(request, response);
     }
@@ -87,6 +88,23 @@ public class AdminSupportServlet extends HttpServlet {
 
         try {
             int ticketId = Integer.parseInt(request.getParameter("ticketId"));
+            if ("replyMessage".equals(action)) {
+                if (adminUser == null) {
+                    session.setAttribute("error", "Bạn chưa đăng nhập!");
+                    response.sendRedirect(request.getContextPath() + "/auth?action=login");
+                    return;
+                }
+                String replyText = request.getParameter("message");
+                String attachmentUrl = request.getParameter("attachmentUrl");
+                String msgErr = supportService.addTicketMessage(ticketId, adminUser.getUserId(), replyText, attachmentUrl, true);
+                if (msgErr == null) {
+                    session.setAttribute("message", "Đã gửi phản hồi tin nhắn ticket!");
+                } else {
+                    session.setAttribute("error", msgErr);
+                }
+                response.sendRedirect(request.getContextPath() + "/admin/support");
+                return;
+            }
             String status = request.getParameter("status");
 
             String error = supportService.processTicket(ticketId, status, adminUser);

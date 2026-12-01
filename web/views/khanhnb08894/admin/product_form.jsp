@@ -258,9 +258,19 @@
             <!-- ================= KẾT THÚC KHU VỰC THÔNG SỐ ================= -->
 
             <!-- Đã chỉnh sửa phần tải ảnh tại đây -->
-            <div class="mb-3 mt-3">
-                <label class="form-label fw-semibold">Hình ảnh chính:</label>
-                <input type="file" name="productImage" class="form-control mb-2"/>
+            <div class="row mb-3 mt-3">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Hình ảnh chính:</label>
+                    <input type="file" name="productImage" class="form-control"/>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Tải file video giới thiệu (MP4, WebM, MOV, AVI, MKV, M4V):</label>
+                    <input type="file" name="videoFile" class="form-control" accept="video/mp4,video/webm,video/quicktime,video/x-msvideo,video/x-matroska,.mp4,.webm,.mov,.avi,.mkv,.m4v"/>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Hoặc URL video (YouTube / MP4):</label>
+                    <input type="text" name="videoUrl" class="form-control" placeholder="https://www.youtube.com/watch?v=... hoặc https://.../video.mp4"/>
+                </div>
             </div>
 
             <div class="d-flex flex-wrap gap-2">

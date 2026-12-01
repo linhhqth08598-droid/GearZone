@@ -68,4 +68,54 @@ public class PartMediaDAO {
         } catch (Exception e) { e.printStackTrace(); }
         return null;
     }
+
+    /** Thêm video giới thiệu linh kiện (UC 35). Không trùng lặp nếu đã tồn tại cùng URL đang ACTIVE. */
+    public boolean addVideo(int partId, String videoUrl) {
+        if (partId <= 0 || videoUrl == null || videoUrl.trim().isEmpty()) {
+            return false;
+        }
+        String cleanUrl = videoUrl.trim();
+        String checkSql = "SELECT 1 FROM part_media WHERE part_id = ? AND media_type = 'VIDEO' AND media_url = ? AND status = 'ACTIVE'";
+        String insertSql = "INSERT INTO part_media (part_id, media_type, media_url, is_primary, status) VALUES (?, 'VIDEO', ?, 0, 'ACTIVE')";
+        try (Connection con = DBConnect.getConnection()) {
+            try (PreparedStatement check = con.prepareStatement(checkSql)) {
+                check.setInt(1, partId);
+                check.setString(2, cleanUrl);
+                try (ResultSet rs = check.executeQuery()) {
+                    if (rs.next()) {
+                        return true;
+                    }
+                }
+            }
+            try (PreparedStatement ps = con.prepareStatement(insertSql)) {
+                ps.setInt(1, partId);
+                ps.setString(2, cleanUrl);
+                return ps.executeUpdate() > 0;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    /** Lấy danh sách video giới thiệu đang ACTIVE của 1 linh kiện. */
+    public List<String> getVideosByPartId(int partId) {
+        List<String> list = new ArrayList<>();
+        String sql = "SELECT media_url FROM part_media WHERE part_id = ? AND media_type = 'VIDEO' AND status = 'ACTIVE' ORDER BY media_id DESC";
+        try (Connection con = DBConnect.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, partId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String u = rs.getString("media_url");
+                    if (u != null && !u.trim().isEmpty()) {
+                        list.add(u.trim());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return list;
+    }
 }

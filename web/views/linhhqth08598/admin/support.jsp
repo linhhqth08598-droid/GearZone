@@ -261,6 +261,29 @@
                                                 <div class="bg-light p-3 rounded border" style="white-space: pre-wrap;"><c:out value='${t.content}'/></div>
                                             </div>
 
+                                            <div class="mb-4">
+                                                <h6 class="fw-bold text-dark mb-2">Trao đổi trong ticket:</h6>
+                                                <c:set var="msgs" value="${ticketMessagesMap[t.ticketId]}"/>
+                                                <c:choose>
+                                                    <c:when test="${empty msgs}">
+                                                        <div class="text-muted small">Chưa có tin nhắn nào.</div>
+                                                    </c:when>
+                                                    <c:otherwise>
+                                                        <div class="d-flex flex-column gap-2">
+                                                            <c:forEach var="m" items="${msgs}">
+                                                                <div class="p-2 bg-light border rounded-3 small">
+                                                                    <div class="d-flex justify-content-between text-muted mb-1">
+                                                                        <span>Người gửi #${m.senderId}</span>
+                                                                        <span><fmt:formatDate value="${m.createdAt}" pattern="dd/MM/yyyy HH:mm"/></span>
+                                                                    </div>
+                                                                    <div><c:out value='${m.message}'/></div>
+                                                                </div>
+                                                            </c:forEach>
+                                                        </div>
+                                                    </c:otherwise>
+                                                </c:choose>
+                                            </div>
+
                                             <div class="mb-2">
                                                 <h6 class="fw-bold text-dark mb-2">Cập nhật trạng thái:</h6>
                                                 <select name="status" class="form-select form-control">

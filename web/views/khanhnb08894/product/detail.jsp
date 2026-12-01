@@ -140,6 +140,45 @@
                     </tbody>
                 </table>
             </div>
+
+            <c:if test="${not empty productVideos}">
+                <div class="card shadow-sm border-0 rounded-4 mt-4">
+                    <div class="card-header bg-white fw-bold">
+                        <i class="fas fa-video text-danger me-2"></i>Video giới thiệu linh kiện
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <c:forEach var="vUrl" items="${productVideos}">
+                                <div class="col-12">
+                                    <c:choose>
+                                        <c:when test="${vUrl.contains('youtube.com/watch?v=')}">
+                                            <c:set var="ytId" value="${vUrl.substring(vUrl.indexOf('v=') + 2)}"/>
+                                            <c:if test="${ytId.contains('&')}">
+                                                <c:set var="ytId" value="${ytId.substring(0, ytId.indexOf('&'))}"/>
+                                            </c:if>
+                                            <div class="ratio ratio-16x9 rounded overflow-hidden border">
+                                                <iframe src="https://www.youtube.com/embed/${ytId}" title="Video giới thiệu linh kiện" allowfullscreen></iframe>
+                                            </div>
+                                        </c:when>
+                                        <c:when test="${vUrl.contains('youtu.be/')}">
+                                            <c:set var="ytShortId" value="${vUrl.substring(vUrl.indexOf('youtu.be/') + 9)}"/>
+                                            <c:if test="${ytShortId.contains('?')}">
+                                                <c:set var="ytShortId" value="${ytShortId.substring(0, ytShortId.indexOf('?'))}"/>
+                                            </c:if>
+                                            <div class="ratio ratio-16x9 rounded overflow-hidden border">
+                                                <iframe src="https://www.youtube.com/embed/${ytShortId}" title="Video giới thiệu linh kiện" allowfullscreen></iframe>
+                                            </div>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <video src="<c:out value='${vUrl}'/>" controls class="w-100 rounded border" style="max-height: 360px;"></video>
+                                        </c:otherwise>
+                                    </c:choose>
+                                </div>
+                            </c:forEach>
+                        </div>
+                    </div>
+                </div>
+            </c:if>
         </div>
     </div>
 </div>

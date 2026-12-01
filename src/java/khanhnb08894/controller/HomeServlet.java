@@ -36,6 +36,11 @@ public class HomeServlet extends HttpServlet {
         }
         request.setAttribute("homeCoupons", coupons.size() > 6 ? coupons.subList(0, 6) : coupons);
         // Chuyển tiếp tới trang home.jsp
-        request.getRequestDispatcher("/views/khanhnb08894/home.jsp").forward(request, response);
+        jakarta.servlet.RequestDispatcher dispatcher = request.getRequestDispatcher("/views/khanhnb08894/home.jsp");
+        if (dispatcher == null) {
+            response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Không tìm thấy giao diện trang chủ");
+            return;
+        }
+        dispatcher.forward(request, response);
     }
 }

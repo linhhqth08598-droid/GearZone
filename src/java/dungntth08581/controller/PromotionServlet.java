@@ -10,7 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /** Trang khuyến mãi công khai (UC 249): khuyến mãi đang chạy + linh kiện đang giảm giá. Không cần đăng nhập. */
-@WebServlet(name = "PromotionServlet", urlPatterns = {"/promotion"})
+@WebServlet(name = "PromotionServlet", urlPatterns = {"/promotion", "/promotions"})
 public class PromotionServlet extends HttpServlet {
 
     private final PromotionService service = new PromotionService();

@@ -137,12 +137,74 @@ public class RecommendPCService {
         used = ensureAllRequiredPicked(picked, byCategory, required, candidatesByCat, budget,
                 totalPickedPrice(picked), ramGb, fps, ramCapacityByPart, refreshRateByPart);
         fitPsuToSelectedLoad(picked, byCategory, candidatesByCat, budget);
+        enforceBudgetLimit(picked, byCategory, required, candidatesByCat, budget,
+                ramGb, fps, ramCapacityByPart, refreshRateByPart);
+        used = totalPickedPrice(picked);
         logBuildDiagnostic(budget, used, byCategory, required, labels);
         if (picked.isEmpty()) throw new IllegalStateException("Không tìm thấy linh kiện còn hàng phù hợp ngân sách này.");
         List<String> missing = new ArrayList<>();
         for (int i = 0; i < required.length; i++) if (!byCategory.containsKey(required[i])) missing.add(labels[i]);
         if (!missing.isEmpty()) throw new IllegalArgumentException("Ngân sách hoặc tồn kho hiện tại chưa đủ để tạo build đầy đủ. Chưa chọn được: " + String.join(", ", missing) + ". Hãy thử mức ngân sách cao hơn.");
+        if (totalPickedPrice(picked) > budget + 0.01) {
+            throw new IllegalArgumentException("Tổng cấu hình (" + formatVnd(totalPickedPrice(picked)) + ") vượt quá ngân sách (" + formatVnd(budget) + ").");
+        }
         return picked;
+    }
+
+    private void enforceBudgetLimit(List<Parts> picked, Map<Integer, Parts> byCategory,
+                                    int[] required, Map<Integer, List<Parts>> candidatesByCat,
+                                    double budget, int ramGb, int fps,
+                                    Map<Integer, Integer> ramCapacityByPart,
+                                    Map<Integer, Integer> refreshRateByPart) {
+        for (int guard = 0; guard < 32 && totalPickedPrice(picked) > budget + 0.01; guard++) {
+            boolean changed = false;
+            int[] downgradeOrder = {4, 1, 2, 5, 7, 10, 3, 9, 6};
+            for (int cat : downgradeOrder) {
+                Parts current = byCategory.get(cat);
+                if (current == null) continue;
+                double curPrice = price(current);
+                double needReduction = totalPickedPrice(picked) - budget;
+                List<Parts> candidates = candidatesByCat.getOrDefault(cat, catalog.findAvailable(cat, "", 5000));
+                Parts cheaper = null;
+                for (Parts p : candidates) {
+                    double pPrice = price(p);
+                    if (pPrice >= curPrice) continue;
+                    if (!matchesRequestedSpecs(cat, p, ramGb, fps, ramCapacityByPart, refreshRateByPart)) continue;
+                    Map<Integer, Parts> trial = new HashMap<>(byCategory);
+                    trial.put(cat, p);
+                    if (!fitsCompatibility(cat, p, trial)) continue;
+                    if (cheaper == null || (curPrice - pPrice >= needReduction && pPrice > price(cheaper))
+                            || (price(cheaper) - curPrice < needReduction && pPrice < price(cheaper))) {
+                        cheaper = p;
+                    }
+                }
+                if (cheaper != null) {
+                    byCategory.put(cat, cheaper);
+                    for (int i = 0; i < picked.size(); i++) {
+                        if (picked.get(i).getPartId() == current.getPartId()) {
+                            picked.set(i, cheaper);
+                            break;
+                        }
+                    }
+                    changed = true;
+                    break;
+                }
+            }
+            if (!changed) {
+                for (int i = picked.size() - 1; i >= 0 && totalPickedPrice(picked) > budget + 0.01; i--) {
+                    Parts p = picked.get(i);
+                    boolean isReq = false;
+                    for (int r : required) if (r == p.getCategoryId()) isReq = true;
+                    if (!isReq) {
+                        byCategory.remove(p.getCategoryId());
+                        picked.remove(i);
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+            if (!changed) break;
+        }
     }
 
     private void fitPsuToSelectedLoad(List<Parts> picked, Map<Integer, Parts> byCategory,
@@ -418,6 +480,126 @@ public class RecommendPCService {
         if (category == 7 && selected.containsKey(1) && selected.containsKey(4)
                 && catalog.hasCompatibilitySpecs(7, candidate.getPartId())) {
             return catalog.isPsuEnough(candidate.getPartId(), selected.get(1).getPartId(), selected.get(4).getPartId());
+        }
+        if (category == 9 && selected.containsKey(1)) {
+            if (!matchesCoolerSocketAndTdp(candidate.getPartId(), selected.get(1).getPartId())) return false;
+        }
+        if (category == 8) {
+            if (!matchesCaseDimensions(candidate.getPartId(), selected)) return false;
+        }
+        if (category == 2 && selected.containsKey(8)) {
+            if (!matchesCaseDimensions(selected.get(8).getPartId(), Map.of(2, candidate))) return false;
+        }
+        if (category == 4 && selected.containsKey(8)) {
+            if (!matchesCaseDimensions(selected.get(8).getPartId(), Map.of(4, candidate))) return false;
+        }
+        if (category == 9 && selected.containsKey(8)) {
+            if (!matchesCaseDimensions(selected.get(8).getPartId(), Map.of(9, candidate))) return false;
+        }
+        return true;
+    }
+
+    private boolean matchesCaseDimensions(int caseId, Map<Integer, Parts> selected) {
+        String caseSql = "SELECT supported_motherboards, max_vga_length_mm, max_cpu_cooler_height_mm FROM spec_case WHERE part_id = ?";
+        String supportedMb = null;
+        int maxVgaMm = 0;
+        int maxCoolerMm = 0;
+        try (java.sql.Connection con = fourSome.url.DBConnect.getConnection();
+             java.sql.PreparedStatement ps = con.prepareStatement(caseSql)) {
+            ps.setInt(1, caseId);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return true;
+                supportedMb = rs.getString("supported_motherboards");
+                maxVgaMm = rs.getInt("max_vga_length_mm");
+                maxCoolerMm = rs.getInt("max_cpu_cooler_height_mm");
+            }
+        } catch (Exception ignored) {
+            return true;
+        }
+
+        Parts mainPart = selected.get(2);
+        if (mainPart != null && supportedMb != null && !supportedMb.isBlank()) {
+            try (java.sql.Connection con = fourSome.url.DBConnect.getConnection();
+                 java.sql.PreparedStatement ps = con.prepareStatement("SELECT form_factor FROM spec_mainboard WHERE part_id = ?")) {
+                ps.setInt(1, mainPart.getPartId());
+                try (java.sql.ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        String ff = rs.getString("form_factor");
+                        if (ff != null && !ff.isBlank()) {
+                            String normFf = ff.trim().toUpperCase(java.util.Locale.ROOT);
+                            boolean matched = false;
+                            for (String token : supportedMb.toUpperCase(java.util.Locale.ROOT).split("[,;/\\s]+")) {
+                                if (!token.isBlank() && token.equals(normFf)) {
+                                    matched = true;
+                                    break;
+                                }
+                            }
+                            if (!matched) return false;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        Parts vgaPart = selected.get(4);
+        if (vgaPart != null && maxVgaMm > 0) {
+            try (java.sql.Connection con = fourSome.url.DBConnect.getConnection();
+                 java.sql.PreparedStatement ps = con.prepareStatement("SELECT length_mm FROM spec_vga WHERE part_id = ?")) {
+                ps.setInt(1, vgaPart.getPartId());
+                try (java.sql.ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        int vgaLen = rs.getInt("length_mm");
+                        if (vgaLen > 0 && vgaLen > maxVgaMm) return false;
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        Parts coolerPart = selected.get(9);
+        if (coolerPart != null && maxCoolerMm > 0) {
+            try (java.sql.Connection con = fourSome.url.DBConnect.getConnection();
+                 java.sql.PreparedStatement ps = con.prepareStatement("SELECT height_mm FROM spec_cooler WHERE part_id = ?")) {
+                ps.setInt(1, coolerPart.getPartId());
+                try (java.sql.ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        int coolerH = rs.getInt("height_mm");
+                        if (coolerH > 0 && coolerH > maxCoolerMm) return false;
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return true;
+    }
+
+    private boolean matchesCoolerSocketAndTdp(int coolerId, int cpuId) {
+        String sql = "SELECT cl.supported_sockets, cl.max_tdp_cooling_watts, c.tdp_watts, s.socket_name "
+                + "FROM spec_cooler cl "
+                + "CROSS JOIN spec_cpu c "
+                + "LEFT JOIN socket_types s ON s.socket_id = c.socket_id "
+                + "WHERE cl.part_id = ? AND c.part_id = ?";
+        try (java.sql.Connection con = fourSome.url.DBConnect.getConnection();
+             java.sql.PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, coolerId);
+            ps.setInt(2, cpuId);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return true;
+                String sockets = rs.getString("supported_sockets");
+                String socketName = rs.getString("socket_name");
+                if (sockets != null && !sockets.isBlank() && socketName != null && !socketName.isBlank()) {
+                    if (!sockets.toLowerCase(java.util.Locale.ROOT).contains(socketName.trim().toLowerCase(java.util.Locale.ROOT))) {
+                        return false;
+                    }
+                }
+                int maxTdp = rs.getInt("max_tdp_cooling_watts");
+                int cpuTdp = rs.getInt("tdp_watts");
+                if (maxTdp > 0 && cpuTdp > maxTdp) {
+                    return false;
+                }
+            }
+        } catch (Exception ignored) {
         }
         return true;
     }

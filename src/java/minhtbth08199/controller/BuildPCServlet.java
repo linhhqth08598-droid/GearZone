@@ -50,16 +50,7 @@ public class BuildPCServlet extends HttpServlet {
     }
 
     private List<fourSome.model.Games> getQuickGames() {
-        List<fourSome.model.Games> quickGames = new ArrayList<>();
-        for (fourSome.model.Games game : gameService.getActiveGames()) {
-            String name = game.getGameName() == null ? "" : game.getGameName().toLowerCase(java.util.Locale.ROOT);
-            if (name.contains("valorant") || "lol".equals(name) || name.contains("liên minh")
-                    || name.contains("league of legends") || "cs2".equals(name)
-                    || name.contains("counter-strike 2") || name.contains("counter strike 2")) {
-                quickGames.add(game);
-            }
-        }
-        return quickGames;
+        return gameService.getActiveGames();
     }
 
     @Override
@@ -94,6 +85,41 @@ public class BuildPCServlet extends HttpServlet {
                 request.getSession().setAttribute(result.ok ? "message" : "error", result.message);
                 if (!result.shortages.isEmpty()) request.getSession().setAttribute("error", String.join("; ", result.shortages));
                 response.sendRedirect(request.getContextPath() + "/cart");
+            } catch (NumberFormatException e) {
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Mã cấu hình không hợp lệ");
+            }
+            return;
+        }
+        if ("saveBuild".equals(request.getParameter("action"))) {
+            try {
+                int buildId = Integer.parseInt(request.getParameter("buildId"));
+                PcBuilds build = service.get(buildId);
+                if (build == null || !canAccess(request, build)) {
+                    response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                    return;
+                }
+                String newName = request.getParameter("buildName");
+                boolean ok = service.saveCompleted(buildId, user == null ? null : user.getUserId(), newName);
+                request.getSession().setAttribute(ok ? "message" : "error",
+                        ok ? "Đã lưu cấu hình PC hoàn thiện!" : "Không thể lưu cấu hình PC.");
+                response.sendRedirect(request.getContextPath() + "/build-pc?buildId=" + buildId);
+            } catch (NumberFormatException e) {
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Mã cấu hình không hợp lệ");
+            }
+            return;
+        }
+        if ("deleteBuild".equals(request.getParameter("action"))) {
+            try {
+                int buildId = Integer.parseInt(request.getParameter("buildId"));
+                PcBuilds build = service.get(buildId);
+                if (build == null || !canAccess(request, build)) {
+                    response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                    return;
+                }
+                boolean ok = service.delete(buildId, user == null ? null : user.getUserId());
+                request.getSession().setAttribute(ok ? "message" : "error",
+                        ok ? "Đã xóa cấu hình PC." : "Không thể xóa cấu hình PC.");
+                response.sendRedirect(request.getContextPath() + "/build-pc");
             } catch (NumberFormatException e) {
                 response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Mã cấu hình không hợp lệ");
             }

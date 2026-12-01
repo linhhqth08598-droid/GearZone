@@ -25,7 +25,7 @@ import khanhnb08894.service.ProductService;
 import khanhnb08894.service.SpecService;
 import linhhqth08598.service.ReviewService;
 
-@WebServlet(name = "ProductServlet", urlPatterns = {"/product"})
+@WebServlet(name = "ProductServlet", urlPatterns = {"/product", "/products"})
 public class ProductServlet extends HttpServlet {
 
     private final PartsDAO partsDAO = new PartsDAO();
@@ -56,8 +56,10 @@ public class ProductServlet extends HttpServlet {
 
                 if (part != null) {
                     int partId = part.getPartId();
+                    PartMediaDAO mediaDAO = new PartMediaDAO();
                     request.setAttribute("part", part);
-                    request.setAttribute("primaryImage", new PartMediaDAO().getPrimaryUrl(partId));
+                    request.setAttribute("primaryImage", mediaDAO.getPrimaryUrl(partId));
+                    request.setAttribute("productVideos", mediaDAO.getVideosByPartId(partId));
                     request.setAttribute("generalSpecs", productService.getGeneralSpec(partId));
                     request.setAttribute("techSpecs", productService.getTechSpecs(partId));
                     request.setAttribute("availableStock", new khanhnb08894.service.InventoryService().getAvailable(partId));

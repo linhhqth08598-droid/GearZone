@@ -212,6 +212,11 @@
                     <button type="button" class="btn btn-primary" id="sh_copy"><i class="far fa-copy me-1"></i> Sao chép</button>
                 </div>
                 <div id="sh_copied" class="text-success small d-none"><i class="fas fa-check me-1"></i>Đã sao chép link!</div>
+                <div class="mt-3 pt-3 border-top text-center">
+                    <div class="small fw-semibold text-muted mb-2"><i class="fas fa-qrcode me-1"></i>Mã QR chia sẻ cấu hình</div>
+                    <div id="sh_qr_box" class="d-flex justify-content-center align-items-center" style="min-height: 190px;"></div>
+                    <div id="sh_qr_caption" class="small text-muted mt-1 text-break"></div>
+                </div>
             </div>
             <div class="modal-footer justify-content-between">
                 <form action="${pageContext.request.contextPath}/user/pc-build-history" method="POST"
@@ -242,11 +247,38 @@
 
         // Modal chia sẻ
         var shareModalEl = document.getElementById('shareModal');
+        function renderShareQr(url) {
+            var box = document.getElementById('sh_qr_box');
+            var cap = document.getElementById('sh_qr_caption');
+            if (!box) return;
+            var targetUrl = String(url || '').trim();
+            if (cap) cap.textContent = targetUrl;
+            if (!targetUrl) {
+                box.replaceChildren();
+                return;
+            }
+            var img = document.createElement('img');
+            img.alt = 'Mã QR chia sẻ cấu hình';
+            img.width = 180;
+            img.height = 180;
+            img.setAttribute('data-qr-url', targetUrl);
+            img.className = 'border rounded-3 bg-white p-1';
+            var qrBase = ['https://api.qrserver.com/v1/create-qr-code/', 'https://chart.googleapis.com/chart'];
+            img.src = qrBase[0] + '?size=180x180&margin=12&data=' + encodeURIComponent(targetUrl);
+            img.onerror = function () {
+                if (img.dataset.fallbackDone) return;
+                img.dataset.fallbackDone = '1';
+                img.src = qrBase[1] + '?cht=qr&chs=180x180&choe=UTF-8&chl=' + encodeURIComponent(targetUrl);
+            };
+            box.replaceChildren(img);
+        }
         shareModalEl.addEventListener('show.bs.modal', function (ev) {
             var b = ev.relatedTarget; if (!b) return;
+            var fullLink = base + b.dataset.token;
             document.getElementById('sh_id').value = b.dataset.id;
-            document.getElementById('sh_link').value = base + b.dataset.token;
+            document.getElementById('sh_link').value = fullLink;
             document.getElementById('sh_copied').classList.add('d-none');
+            renderShareQr(fullLink);
         });
         document.getElementById('sh_copy').addEventListener('click', function () {
             var input = document.getElementById('sh_link');

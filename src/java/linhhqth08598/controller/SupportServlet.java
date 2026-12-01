@@ -31,6 +31,7 @@ public class SupportServlet extends HttpServlet {
 
         List<SupportTickets> tickets = supportService.getUserTickets(user.getUserId());
         request.setAttribute("tickets", tickets);
+        request.setAttribute("ticketMessagesMap", supportService.getMessagesMapForTickets(tickets));
         request.setAttribute("siteContactInfo", new SiteContactInfoDAO().getActiveInfo());
         request.getRequestDispatcher("/views/linhhqth08598/support/ticket.jsp").forward(request, response);
     }
@@ -43,6 +44,25 @@ public class SupportServlet extends HttpServlet {
         Users user = (Users) session.getAttribute("loggedUser");
         if (user == null) {
             response.sendRedirect(request.getContextPath() + "/auth?action=login");
+            return;
+        }
+
+        String action = request.getParameter("action");
+        if ("sendMessage".equals(action)) {
+            try {
+                int ticketId = Integer.parseInt(request.getParameter("ticketId"));
+                String message = request.getParameter("message");
+                String attachmentUrl = request.getParameter("attachmentUrl");
+                String error = supportService.addTicketMessage(ticketId, user.getUserId(), message, attachmentUrl, false);
+                if (error == null) {
+                    session.setAttribute("message", "Đã gửi tin nhắn hỗ trợ!");
+                } else {
+                    session.setAttribute("error", error);
+                }
+            } catch (NumberFormatException e) {
+                session.setAttribute("error", "Ticket không hợp lệ!");
+            }
+            response.sendRedirect(request.getContextPath() + "/user/support");
             return;
         }
 

@@ -8,6 +8,33 @@
         <span class="badge bg-info text-dark">UC 171–178</span>
     </div>
     <div class="card-body">
+        <c:if test="${not empty buildHistoryList}">
+            <form action="${pageContext.request.contextPath}/upgrade-pc" method="post" class="row g-2 align-items-end p-3 mb-4 bg-light rounded border">
+                <input type="hidden" name="action" value="fromHistory"/>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold small mb-1">Hoặc chọn nhanh từ lịch sử cấu hình đã build</label>
+                    <select name="historyBuildId" class="form-select form-select-sm" required>
+                        <option value="">-- Chọn cấu hình trong lịch sử build --</option>
+                        <c:forEach var="hb" items="${buildHistoryList}">
+                            <option value="${hb.buildId}">
+                                #<c:out value="${hb.buildId}"/> · <c:out value="${hb.buildName}"/> (<fmt:formatNumber value="${hb.totalPrice}" type="number" groupingUsed="true"/> ₫)
+                            </option>
+                        </c:forEach>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold small mb-1">Ngân sách nâng cấp (VNĐ)</label>
+                    <input type="number" name="historyUpgradeBudget" class="form-control form-control-sm" min="0" max="500000000" step="100000"
+                           value="${currentPc != null && currentPc.upgradeBudget != null ? currentPc.upgradeBudget.longValue() : 10000000}"/>
+                </div>
+                <div class="col-md-3 d-grid">
+                    <button type="submit" class="btn btn-sm btn-outline-primary">
+                        <i class="fas fa-history me-1"></i>Lấy từ lịch sử build
+                    </button>
+                </div>
+            </form>
+        </c:if>
+
         <form action="${pageContext.request.contextPath}/upgrade-pc" method="post">
             <input type="hidden" name="action" value="saveCurrentPc"/>
             <div class="row g-3">

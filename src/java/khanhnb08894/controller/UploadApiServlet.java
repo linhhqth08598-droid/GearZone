@@ -42,6 +42,14 @@ public class UploadApiServlet extends HttpServlet {
         request.setCharacterEncoding("UTF-8");
         response.setContentType("application/json;charset=UTF-8");
 
+        jakarta.servlet.http.HttpSession session = request.getSession(false);
+        fourSome.model.Users user = (session != null) ? (fourSome.model.Users) session.getAttribute("loggedUser") : null;
+        if (user == null) {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            writeJson(response, false, "Vui lòng đăng nhập để tải media sản phẩm.", null, null);
+            return;
+        }
+
         try {
             String partIdRaw = request.getParameter("partId");
             if (partIdRaw == null || !partIdRaw.trim().matches("\\d+")) {

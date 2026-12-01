@@ -300,6 +300,16 @@
                         <input type="file" name="imageFile" class="form-control" accept="image/png,image/jpeg,image/webp,image/gif">
                         <div class="form-text">Để trống nếu không muốn thay đổi ảnh cũ.</div>
                     </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Tải file video giới thiệu (MP4, WebM, MOV, AVI, MKV, M4V)</label>
+                        <input type="file" name="videoFile" class="form-control" accept="video/mp4,video/webm,video/quicktime,video/x-msvideo,video/x-matroska,.mp4,.webm,.mov,.avi,.mkv,.m4v">
+                        <div class="form-text">File video lưu vào thư mục <code>uploads/videos</code> của dự án.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Hoặc nhập URL video giới thiệu (YouTube / MP4)</label>
+                        <input type="text" name="videoUrl" class="form-control" placeholder="https://www.youtube.com/watch?v=... hoặc https://.../video.mp4">
+                        <div class="form-text">Tùy chọn: thêm video giới thiệu mới vào danh sách media của linh kiện.</div>
+                    </div>
 
                     <!-- Thông số chi tiết theo danh mục ngay trong form Sửa -->
                     <div id="editCpuSpecs" class="edit-spec-section card p-3 border bg-light mb-3" style="display:none;">

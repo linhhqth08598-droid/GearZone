@@ -62,6 +62,27 @@ public class BuildPCService {
     public List<PcBuildDetails> getDetails(int buildId) { return details.findByBuildId(buildId); }
     public List<minhtbth08199.model.BuildPartItem> getSelectedParts(int buildId) { return parts.findSelectedByBuildId(buildId); }
     public boolean delete(int buildId, Integer userId) { return builds.softDelete(buildId, userId); }
+    public boolean saveCompleted(int buildId, Integer userId, String buildName) {
+        try (Connection con = DBConnect.getConnection()) {
+            con.setAutoCommit(false);
+            try {
+                builds.updateTotal(con, buildId);
+                boolean ok = builds.markSaved(buildId, userId, buildName);
+                if (!ok) {
+                    con.rollback();
+                    return false;
+                }
+                con.commit();
+                refreshCompatibility(buildId);
+                return true;
+            } catch (Exception e) {
+                con.rollback();
+                throw e;
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("Không thể lưu cấu hình hoàn thiện", e);
+        }
+    }
     private void refreshCompatibility(int buildId) {
         Map<String, Integer> ids = new HashMap<>();
         for (BuildPartItem item : parts.findSelectedByBuildId(buildId)) {

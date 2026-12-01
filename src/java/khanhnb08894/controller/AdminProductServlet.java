@@ -10,7 +10,7 @@ import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.util.List;
 
-@MultipartConfig(fileSizeThreshold = 1024 * 1024, maxFileSize = 5 * 1024 * 1024, maxRequestSize = 10 * 1024 * 1024)
+@MultipartConfig(fileSizeThreshold = 2 * 1024 * 1024, maxFileSize = 100L * 1024 * 1024, maxRequestSize = 120L * 1024 * 1024)
 @WebServlet(name = "AdminProductServlet", urlPatterns = {"/admin/products", "/admin/product-form"})
 public class AdminProductServlet extends HttpServlet {
 
@@ -54,6 +54,42 @@ public class AdminProductServlet extends HttpServlet {
             return null;
         }
         return mediaDAO.setPrimary(partId, url) ? null : "Không lưu được ảnh!";
+    }
+
+    private String saveVideo(HttpServletRequest request, int partId) throws IOException, ServletException {
+        Part videoPart = null;
+        try {
+            videoPart = request.getPart("videoFile");
+        } catch (Exception ignored) {
+        }
+        if (videoPart != null && videoPart.getSize() > 0) {
+            String savedRel = fourSome.util.FileUploadUtil.saveVideo(
+                    videoPart,
+                    "D:\\GitHub\\GearZone",
+                    fourSome.util.Constants.VIDEO_UPLOAD_DIR);
+            if (savedRel != null) {
+                String fileNameOnly = savedRel.contains("/")
+                        ? savedRel.substring(savedRel.lastIndexOf('/') + 1)
+                        : savedRel;
+                String serveUrl = request.getContextPath() + "/media/part/" + fileNameOnly;
+                return mediaDAO.addVideo(partId, serveUrl) ? null : "Không lưu được file video giới thiệu!";
+            }
+        }
+
+        String videoUrl = request.getParameter("videoUrl");
+        if (videoUrl == null || videoUrl.trim().isEmpty()) {
+            return null;
+        }
+        String clean = videoUrl.trim();
+        if (clean.length() > 2000) {
+            return "Đường dẫn video quá dài!";
+        }
+        String lower = clean.toLowerCase();
+        boolean validScheme = lower.startsWith("https://") || lower.startsWith("http://") || lower.startsWith("/gearzone/") || lower.startsWith("data:video/");
+        if (!validScheme) {
+            return "Đường dẫn video phải bắt đầu bằng http://, https:// hoặc đường dẫn hợp lệ.";
+        }
+        return mediaDAO.addVideo(partId, clean) ? null : "Không lưu được video giới thiệu!";
     }
 
     @Override
@@ -150,8 +186,15 @@ public class AdminProductServlet extends HttpServlet {
 
                 if (partId > 0) {
                     String imageError = saveImage(request, partId);
-                    if (imageError != null) {
-                        session.setAttribute("error", imageError);
+                    String videoError = saveVideo(request, partId);
+                    if (imageError != null || videoError != null) {
+                        StringBuilder errMsg = new StringBuilder();
+                        if (imageError != null) errMsg.append(imageError);
+                        if (videoError != null) {
+                            if (errMsg.length() > 0) errMsg.append(" ");
+                            errMsg.append(videoError);
+                        }
+                        session.setAttribute("error", errMsg.toString());
                     }
 
                     if (categoryId == 1) {
@@ -255,12 +298,17 @@ public class AdminProductServlet extends HttpServlet {
                     }
                     syncSpecByCategory(request, partId, categoryId, true);
                     saveImage(request, partId);
+                    String videoError = saveVideo(request, partId);
                     if (adminUser != null) {
                         new linhhqth08598.service.AuditLogService().logAction(
                                 adminUser.getUserId(), "UPDATE_PRODUCT", "parts", partId,
                                 "Cập nhật linh kiện: " + partName + " (" + productCode + ")");
                     }
-                    session.setAttribute("message", "Cập nhật linh kiện thành công!");
+                    if (videoError != null) {
+                        session.setAttribute("error", videoError);
+                    } else {
+                        session.setAttribute("message", "Cập nhật linh kiện thành công!");
+                    }
                 } else {
                     String detailErr = partsDAO.getLastError();
                     System.err.println("[AdminProductServlet] updateProduct thất bại partId=" + partId + ": " + detailErr);

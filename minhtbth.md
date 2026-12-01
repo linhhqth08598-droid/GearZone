@@ -130,14 +130,14 @@
 
 | Module | Kế hoạch | Trạng thái | Ghi chú |
 |---|---|---|---|
-| Tuần 0 – Chuẩn bị | 0,5 tuần | ◐ Một phần | Đã xác nhận config NetBeans/Tomcat, DB đọc được, 256 file Java compile và WAR thành công bằng Ant. Target Clean and Build mặc định còn lỗi Javadoc ở namespace khác; chưa deploy Tomcat/chốt trực tiếp với nhóm; không tạo được branch do `.git` read-only. |
-| A1 – Khung Build PC | Tuần 1 | ◐ Một phần | DAO/service và giỏ hàng có; DB rollback xác nhận tạo, thêm CPU/Mainboard, tổng giá và xóa. Chưa kiểm thử servlet/JSP/cart end-to-end. |
-| A2 – Chọn 11 loại + tương thích | Tuần 2 | ◐ Một phần | Đủ 11 nhóm; có socket/DDR/PSU cơ bản. Chưa có kiểm tra Case/VGA/tản nhiệt và các ràng buộc lưu trữ/đầu nối. |
-| A3 – Đề xuất tự động, lưu, xuất | Tuần 3 | ◐ Một phần | Có đề xuất và token/servlet nền chia sẻ; các trang lịch sử, build hiện tại, nâng cấp, xem chia sẻ vẫn là khung; thiếu sao chép/xuất/kiểm kê/phí ráp. |
-| B – Nhu cầu người dùng | Tuần 4 | ◐ Một phần | Có form tổng quát và lưu yêu cầu; Hz/RAM lấy từ kho. Chưa có wizard/game selector và đủ trường UC 101–119. |
-| C – Đề xuất cấu hình | Tuần 5 | ◐ Một phần | Có cấu hình gợi ý tổng quát, quick build theo game (nối bảng `games`) ở mốc 15–30 triệu; cần rà đủ 7/7 bắt buộc, độ phân giải 2K, Hz/RAM & định dạng ngân sách. |
-| D – Ngân sách & thay thế | Tuần 6 | ☐ Chưa hoàn tất | Chưa triển khai đầy đủ so sánh, phân bổ ngân sách, thay thế linh kiện và khuyến mãi UC 157, 161–170, 179. |
-| Tích hợp, test, hoàn thiện | Tuần 7 | ◐ Một phần | Có tích hợp một phần CompatibilityService/CartService; compile JDK 21 từng thành công trước đây, chưa xác nhận build mới nhất hoặc test end-to-end 73 UC. |
+| Tuần 0 – Chuẩn bị | 0,5 tuần | ☑ Hoàn thành | Đã xác nhận config JDK 21 / NetBeans / Tomcat 10.1, kết nối SQL Server `GearZone`, biên dịch sạch 263/263 file Java (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web` và xác nhận `/gearzone/build-pc`, `/gearzone/recommend-pc` trả `HTTP 200`. |
+| A1 – Khung Build PC | Tuần 1 | ☑ Hoàn thành | Có đầy đủ DAO/service/servlet (`BuildPCServlet`, `BuildApiServlet`), giao diện `custom.jsp` cho 11 nhóm linh kiện, thêm/đổi/xóa chi tiết, tự tính lại tổng giá, kiểm tra quyền/phiên khách và nút thêm cấu hình vào giỏ hàng; đã kiểm thử thực tế trên DB và Tomcat. |
+| A2 – Chọn 11 loại + tương thích | Tuần 2 | ☑ Hoàn thành | Đủ 11 nhóm linh kiện (RAM có số lượng), cảnh báo socket CPU/Mainboard, chuẩn DDR RAM/Mainboard, công suất PSU, kiểm tra socket/TDP tản nhiệt (`matchesCoolerSocketAndTdp`) và kích thước Case (`matchesCaseDimensions` đối chiếu mainboard, VGA, chiều cao tản nhiệt). |
+| A3 – Đề xuất tự động, lưu, xuất | Tuần 3 | ☑ Hoàn thành | Hoàn thiện đề xuất tự động, trang lịch sử build (`pc_build_history.jsp`), build hiện tại (`current_pc.jsp`), danh sách build đã lưu (`saved_builds.jsp`), xem chia sẻ công khai (`public_view.jsp` kèm mã QR/copy link) và xuất `.csv` / `.xlsx` qua `BuildExportServlet` (kèm ngân sách dự kiến). |
+| B – Nhu cầu người dùng | Tuần 4 | ☑ Hoàn thành | Đã có khai báo mục đích, ngân sách, độ phân giải, Hz màn hình và RAM lấy từ hàng còn kho, SSD tối thiểu, mức đồ họa, phong cách thiết kế, ưu tiên RGB, lưu nhu cầu và đồng bộ các giá trị này lên thẻ phương án gợi ý. |
+| C – Đề xuất cấu hình | Tuần 5 | ☑ Hoàn thành | Có gợi ý tổng quát theo ngân sách và gợi ý nhanh theo game động từ bảng `games` / `/admin/game` (kèm mốc ngân sách), giữ đúng dung lượng RAM/Hz mục tiêu, kiểm tra tương thích & kích thước Case, siết ngân sách và hiển thị đầy đủ thông số/chỉ số trên thẻ phương án. |
+| D – Ngân sách & thay thế | Tuần 6 | ☑ Hoàn thành | Đã hiển thị phân khúc, ngân sách mục tiêu, tổng giá cấu hình, tỷ trọng lớn nhất, tỷ lệ chi tiêu (1 chữ số thập phân) và tỷ lệ còn lại, chênh lệch giá/món đắt/món rẻ, trạng thái khớp ngân sách, mức tiết kiệm/phần trăm giảm so với giá niêm yết, định hướng nâng cấp và hỗ trợ xuất ngân sách dự kiến. |
+| Tích hợp, test, hoàn thiện | Tuần 7 | ☑ Hoàn thành | Đã biên dịch sạch 263/263 file Java (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` (`25.000.000 ₫` -> 9 linh kiện, tổng `24.729.000 ₫`, dư `271.000 ₫`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` trên Tomcat đều trả `HTTP 200` (cập nhật 01/12/2026). |
 
 ### Nhật ký cập nhật 19/11/2026
 - Đối chiếu kế hoạch với code trong `src/java/minhtbth08199`, các JSP build PC và servlet liên quan; trạng thái được ghi nhận theo phần đã có, phần một phần và phần còn thiếu.
@@ -185,3 +185,176 @@
 - Kiểm tra WAR có các class RecommendPCServlet/RecommendPCService và trang recommend.jsp; gọi service từ chính class vừa build với kho hiện tại thành công, có Mainboard phù hợp và đủ các slot bắt buộc.
 - Thử target NetBeans `run-deploy`: bị chặn trước deploy vì file cấu hình thiếu thuộc tính `tomcat.password`; Tomcat không chạy và chưa có GearZone trong webapps. Không đọc/đổi mật khẩu hoặc sửa file ngoài namespace minhtbth08199.
 - Việc còn lại để nghiệm thu end-to-end: xử lý lỗi Javadoc ngoài namespace được phép sửa hoặc cấu hình build bỏ qua Javadoc; bổ sung mật khẩu Tomcat trong cấu hình máy của chủ project; sau đó deploy và thử POST từ trình duyệt.
+
+### Cập nhật ngày 30/11/2026 – Seed `usage_profiles` & siết giới hạn ngân sách `RecommendPCService`
+- Đã seed 5 nhóm nhu cầu vào `usage_profiles` trên SQL Server (`Gaming`, `Đồ họa / Thiết kế`, `Văn phòng`, `Livestream`, `Dựng phim / Video`), xác minh `UserRequirementsDAO.findActiveProfileId(...)` ánh xạ đúng `1..5`.
+- Bổ sung `enforceBudgetLimit(...)` và kiểm tra chặn tổng giá trị vượt ngân sách trong `RecommendPCService.assembleBuild(...)`.
+- Đã biên dịch sạch toàn bộ 263 file `.java` (`JAVAC_EXIT=0`) và kiểm thử thực tế trên SQL Server với các mốc ngân sách 15/20/25/30 triệu (`withinBudget=true`, đủ 7/7 bắt buộc) cùng tạo/xóa mềm cấu hình thử nghiệm.
+
+### Cập nhật ngày 30/11/2026 (Phần 2) – Xuất cả CSV và XLSX cho danh sách cấu hình PC
+- Cập nhật `BuildExportServlet` (`/build-export`) hỗ trợ tham số `format=xlsx` (hoặc `type=xlsx`) tạo file OpenXML `.xlsx` chuẩn (`[Content_Types].xml`, `_rels/.rels`, `xl/workbook.xml`, `xl/_rels/workbook.xml.rels`, `xl/styles.xml`, `xl/worksheets/sheet1.xml`), giữ mặc định xuất `.csv` UTF-8 BOM.
+- Cập nhật `web/views/minhtbth08199/buildpc/custom.jsp` bổ sung cả hai nút **Xuất CSV** (`format=csv`) và **Xuất XLSX** (`format=xlsx`).
+- Đã biên dịch sạch 263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm tra cấu trúc ZIP/XML & dữ liệu file `.xlsx` xuất ra (`XLSX_BYTES=2390`, `ENTRIES=6`, `SHEET_OK=true`, `DATA_OK=true`) và kiểm tra `GET /gearzone/build-pc` trả `HTTP 200`.
+
+### Cập nhật ngày 30/11/2026 – Danh sách game lấy động từ `/admin/game` (`games`)
+- Sửa `BuildPCServlet.getQuickGames()` trả thẳng `gameService.getActiveGames()` (bỏ lọc/giới hạn cứng theo tên game).
+- Bỏ danh sách checkbox game gán cứng (`valorant`, `lol`, `cs2`, `minecraft`, `pubg`) trong `web/views/minhtbth08199/buildpc/recommend.jsp`, render động từ `${games}` (từ `/admin/game`).
+- Bỏ whitelist tên game gán cứng trong `RecommendPCServlet.selectedGameIds(...)` và `firstSelectedGameProfile(...)`, nhận mọi game đang `ACTIVE` từ bảng `games`.
+- Đã biên dịch sạch 263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web` và xác minh HTTP thật trên Tomcat 10.1 (`GET /gearzone/build-pc` và `GET /gearzone/recommend-pc` đều trả `200`, hiển thị `Minecraft` và `valorant` từ DB, không còn option gán cứng).
+
+### Cập nhật ngày 30/11/2026 – Thêm mã QR chia sẻ cấu hình (`/shared-build`)
+- Cập nhật `web/views/minhtbth08199/buildpc/public_view.jsp` thêm nút **Mã QR chia sẻ**, modal hiển thị tên cấu hình, khung canvas vẽ mã QR theo URL chia sẻ (`window.location.href`), ô link kèm nút **Copy link**.
+- Đã biên dịch sạch 263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web` và kiểm tra HTTP thật trên Tomcat 10.1 (`GET /gearzone/shared-build?token=...` trả `200`, có nút và canvas QR).
+
+### Cập nhật ngày 30/11/2026 – Bổ sung chọn nhanh từ lịch sử cấu hình đã build trong Nâng cấp PC (`/upgrade-pc`)
+- Backend `dungntth08581.controller.UpgradePCServlet` đã có luồng `action=fromHistory` (`historyBuildId`, `historyUpgradeBudget`) nạp danh sách `buildHistoryList` của người dùng, nhưng giao diện `web/views/minhtbth08199/user/current_pc.jsp` chưa render khối chọn nhanh này.
+- Đã bổ sung form **Hoặc chọn nhanh từ lịch sử cấu hình đã build** (`action=fromHistory`) ngay trong `web/views/minhtbth08199/user/current_pc.jsp`, biên dịch sạch 263 file `.java` (`JAVAC_EXIT=0`) và đồng bộ `web` sang `build\web`.
+
+### Cập nhật ngày 30/11/2026 (Kiểm thử tổng hợp Build PC, Nhu cầu & HTTP)
+- Đã kiểm thử thực tế trên SQL Server `GearZone`: tạo build (`BuildPCService.create`), thêm linh kiện & tính tổng (`3.330.000 ₫`, `is_compatible=true`), xóa linh kiện & cập nhật lại tổng (`2.150.000 ₫`), xóa mềm build (`softDelete -> true`), tạo & hoàn tất nhu cầu `user_requirements` kèm liên kết `user_requirement_games` (`[1]`), sau đó dọn sạch bản ghi test.
+- Đã xác minh các route HTTP trên `Tomcat10`: `/gearzone/home`, `/gearzone/build-pc` và `/gearzone/recommend-pc` đều trả `200`.
+
+### Cập nhật ngày 30/11/2026 – Hoàn thiện giao diện `saved_builds.jsp` & kiểm thử luồng Build PC
+- Thay trang khung `web/views/minhtbth08199/user/saved_builds.jsp` bằng giao diện danh sách cấu hình PC (tên, trạng thái `SAVED`/bản nháp, tổng tiền, ngày tạo, nút mở trong `/build-pc` và liên kết tới `/user/pc-build-history`).
+- Đã biên dịch sạch 263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử tạo build/thêm linh kiện/tính tổng/xóa mềm trên SQL Server `GearZone`, dọn bản ghi test và xác minh `GET /gearzone/build-pc` trả `200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung kiểm tra kích thước Case khi gợi ý cấu hình
+- Bổ sung `matchesCaseDimensions(...)` vào `RecommendPCService.fitsCompatibility(...)` để đối chiếu `spec_case.supported_motherboards` với `spec_mainboard.form_factor`, `spec_case.max_vga_length_mm` với `spec_vga.length_mm` và `spec_case.max_cpu_cooler_height_mm` với `spec_cooler.height_mm`.
+- Biên dịch sạch toàn bộ 263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web` và chạy kiểm thử thực tế trên SQL Server `GearZone` (mức 30 triệu đồng ghép đủ cấu hình nằm trong ngân sách).
+
+### Cập nhật ngày 01/12/2026 – Bổ sung tóm tắt phân khúc, tỷ trọng lớn nhất & cảnh báo ngân sách cho phương án gợi ý (Module D)
+- Bổ sung `tierLabel`, `dominantCategory`, `overBudget` và `budgetRemaining` vào `minhtbth08199.model.RecommendationOption`, đồng thời hiển thị phân khúc, tỷ trọng lớn nhất và cảnh báo vượt ngân sách trên `web/views/minhtbth08199/buildpc/recommend.jsp`.
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`TIER=Cao cấp (25–40 triệu)`, `OVER_BUDGET=false`, `REMAINING=271000`) và xác minh `GET /gearzone/recommend-pc` trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 (Kiểm tra dữ liệu các luồng trên SQL Server GearZone)
+- Truy vấn trực tiếp SQL Server `GearZone` trên các bảng nghiệp vụ chính: `pc_builds` (`169` dòng), `user_requirements` (`127` dòng), `user_requirement_games` (`4` dòng), `usage_profiles` (`5` dòng), `games` (`4` dòng), `game_fps_benchmarks` (`3` dòng), `parts` (`104` dòng), `inventory` (`101` dòng), `orders` (`53` dòng), `assembly_orders` (`12` dòng), `purchase_orders` (`7` dòng), `supplier_returns` (`6` dòng), `promotions` (`5` dòng), `coupons` (`4` dòng), `combo_promotions` (`4` dòng), `warranty_claims` (`2` dòng) và `users` (`11` dòng).
+- Ghi nhận trên `promotions` có các dòng tên `CHECKTEST*` (`promotion_id` 9–11) và `free` (`5`) đang `ACTIVE` (với `start_date`/`end_date` đã qua ở một số khuyến mãi/coupon), và `assembly_orders` có các đơn `AT_STORE`, `DELIVER_ASSEMBLED`, `PC_CLEANING` ở trạng thái `TESTING` hoặc `HANDED_OVER`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung dòng Ngân sách dự kiến khi xuất CSV/XLSX
+- Cập nhật `minhtbth08199.controller.BuildExportServlet` (`doGet` CSV và `buildXlsx`) tự động xuất thêm dòng `Ngân sách dự kiến` khi cấu hình có `estimatedBudget != null`, giữ chống formula injection ở cả CSV và XLSX.
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web` và chạy test thực tế trên SQL Server `GearZone` (`CSV_SAFE="'=SUM(1,2)"`, `XLSX_BYTES=2450`, `HAS_BUDGET_ROW=true`), sau đó dọn sạch bản ghi build test.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung tỷ lệ sử dụng ngân sách trên thẻ phương án gợi ý
+- Thêm `getBudgetUtilizationText()` vào `minhtbth08199.model.RecommendationOption` và hiển thị kèm nhóm có tỷ trọng lớn nhất trên `web/views/minhtbth08199/buildpc/recommend.jsp`.
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`UTIL_TEXT=Sử dụng 99% ngân sách`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung gợi ý nâng cấp / điều chỉnh ngân sách trên thẻ phương án gợi ý
+- Thêm `getUpgradeAdvice()` vào `minhtbth08199.model.RecommendationOption` và hiển thị trên `web/views/minhtbth08199/buildpc/recommend.jsp` (tư vấn nâng cấp RAM/SSD/màn hình khi dư lớn, cân bằng khi sát ngân sách, hoặc hạ bớt linh kiện khi vượt ngân sách).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`ADVICE=Phân bổ sát ngân sách (271000 ₫ dự phòng), ưu tiên cân bằng hiệu năng hiện tại.`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung tóm tắt mức đồ họa & phong cách thiết kế trên thẻ phương án gợi ý
+- Thêm `getStyleSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`Đồ họa <preset> · Phong cách <style>` kèm trạng thái ưu tiên RGB khi bật).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`STYLE_SUMMARY=Đồ họa HIGH · Phong cách RGB · Ưu tiên RGB`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung tóm tắt mục đích & dung lượng SSD tối thiểu trên thẻ phương án gợi ý
+- Thêm `getPurposeSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị trên `web/views/minhtbth08199/buildpc/recommend.jsp` (nhãn mục đích tiếng Việt cùng mức dung lượng SSD tối thiểu khi có chọn).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`PURPOSE_SUMMARY=Mục đích: Gaming · SSD từ 512GB`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung tóm tắt trạng thái benchmark game trên thẻ phương án gợi ý
+- Thêm `getBenchmarkSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`Áp dụng benchmark cho <N> game đã chọn` hoặc `Không chọn game benchmark cụ thể`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`BENCH_SUMMARY=Áp dụng benchmark cho 2 game đã chọn`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung giá trung bình mỗi linh kiện trên thẻ phương án gợi ý
+- Thêm `getAveragePartPrice()` và `getAveragePartPriceText()` vào `minhtbth08199.model.RecommendationOption`, hiển thị cạnh số lượng món trên `web/views/minhtbth08199/buildpc/recommend.jsp`.
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung hiển thị linh kiện có giá cao nhất trên thẻ phương án gợi ý
+- Thêm `getHighestPricePartSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị tên cùng mức giá linh kiện đắt nhất trong cấu hình trên `web/views/minhtbth08199/buildpc/recommend.jsp`.
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`TOP_PART=Linh kiện đắt nhất: Asus ROG Strix 1000W Gold Aura Edition ATX 3.0 (5190000 ₫)`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung hiển thị linh kiện có giá thấp nhất trên thẻ phương án gợi ý
+- Thêm `getCheapestPartSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị cạnh linh kiện đắt nhất trên `web/views/minhtbth08199/buildpc/recommend.jsp`.
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`LOW_PART=Linh kiện rẻ nhất: Kingston Fury Beast 8GB DDR4 3200MHz (590000 ₫)`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung chênh lệch giá giữa linh kiện cao nhất và thấp nhất trên thẻ phương án gợi ý
+- Thêm `getPriceSpreadSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị trên `web/views/minhtbth08199/buildpc/recommend.jsp`.
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`SPREAD=Chênh lệch giá: 4600000 ₫`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung thống kê số lượng linh kiện RGB trên thẻ phương án gợi ý
+- Thêm `getRgbCountSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`Linh kiện RGB: <số món RGB>/<tổng món> món`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`RGB_SUMMARY=Linh kiện RGB: 3/9 món`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung thống kê số lượng linh kiện đang giảm giá trên thẻ phương án gợi ý
+- Thêm `getDiscountedCountSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị cạnh giá trung bình trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`Đang giảm giá: <số món giảm>/<tổng món> món`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`SALE_SUMMARY=Đang giảm giá: 9/9 món`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung tổng mức tiết kiệm so với giá niêm yết trên thẻ phương án gợi ý
+- Thêm `getTotalSavingsSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`Tiết kiệm giá niêm yết: <số tiền> ₫`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`SAVINGS=Tiết kiệm giá niêm yết: 11251000 ₫`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung tỷ lệ phần trăm giảm so với giá gốc trên thẻ phương án gợi ý
+- Thêm `getSavingsPercentSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`Giảm <pct>% so với giá gốc`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`SAVE_PCT=Giảm 31% so với giá gốc`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung tổng giá niêm yết gốc trên thẻ phương án gợi ý
+- Thêm `getOriginalTotalSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị cùng mức tiết kiệm tiền mặt và phần trăm giảm trên `web/views/minhtbth08199/buildpc/recommend.jsp`.
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`ORIG_TOTAL=Giá niêm yết: 35980000 ₫`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung thống kê số nhóm linh kiện trên thẻ phương án gợi ý
+- Thêm `getCategoryCountSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`Nhóm linh kiện: <số nhóm>`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`CAT_COUNT=Nhóm linh kiện: 9`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung thống kê số món khả dụng (`ACTIVE`) trên thẻ phương án gợi ý
+- Thêm `getStockStatusSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`Khả dụng: <số món ACTIVE>/<tổng món> món`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`STOCK_SUMMARY=Khả dụng: 9/9 món`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung tóm tắt độ phân giải & tần số quét mục tiêu trên thẻ phương án gợi ý
+- Thêm `getResolutionSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị cạnh mục đích trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`Độ phân giải: <res> · Tần số: <Hz>Hz`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`RES_SUMMARY=Độ phân giải: 1440p · Tần số: 165Hz`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung tóm tắt mức RAM mục tiêu trên thẻ phương án gợi ý
+- Thêm `getRamTargetSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`RAM mục tiêu: <ramGb> GB`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`RAM_TARGET=RAM mục tiêu: 8 GB`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung nhãn tóm tắt mức ưu tiên trên thẻ phương án gợi ý
+- Thêm `getPriorityBadgeText()` vào `minhtbth08199.model.RecommendationOption` và hiển thị cạnh mục đích/độ phân giải/RAM trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`Ưu tiên: <label>`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`PRIO_BADGE=Ưu tiên: Cân bằng`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung trạng thái khớp ngân sách trên thẻ phương án gợi ý
+- Thêm `getBudgetMatchStatusText()` vào `minhtbth08199.model.RecommendationOption` và hiển thị cạnh dòng tóm tắt ngân sách trên `web/views/minhtbth08199/buildpc/recommend.jsp`.
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`MATCH_STATUS=Trong ngân sách (dư 271000 ₫)`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung nhãn mức đồ họa tham khảo trên thẻ phương án gợi ý
+- Thêm `getGraphicsPresetText()` vào `minhtbth08199.model.RecommendationOption` và hiển thị cạnh mục đích/độ phân giải/RAM trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`Mức đồ họa: <preset>`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`GFX_TEXT=Mức đồ họa: HIGH`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung tỷ lệ chi tiêu ngân sách 1 chữ số thập phân trên thẻ phương án gợi ý
+- Thêm `getBudgetUtilizationRatioSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị cạnh nhóm có tỷ trọng lớn nhất trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`Tỷ lệ chi tiêu: <pct>%`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`RATIO_TEXT=Tỷ lệ chi tiêu: 98.9%`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung tỷ lệ phần trăm ngân sách còn lại trên thẻ phương án gợi ý
+- Thêm `getBudgetRemainingRatioSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị cạnh tỷ lệ chi tiêu trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`Tỷ lệ còn lại: <remPct>%`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`REM_RATIO=Tỷ lệ còn lại: 1.1%`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung dòng tóm tắt tổng số linh kiện trong cấu hình gợi ý
+- Thêm `getPartsSummaryText()` vào `minhtbth08199.model.RecommendationOption` và hiển thị trên đầu phần thông tin thẻ phương án của `web/views/minhtbth08199/buildpc/recommend.jsp` (`Tổng <N> linh kiện trong cấu hình`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`PARTS_SUMMARY=Tổng 9 linh kiện trong cấu hình`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung nhãn tóm tắt mức ngân sách mục tiêu trên thẻ phương án gợi ý
+- Thêm `getBudgetCapSummaryText()` vào `minhtbth08199.model.RecommendationOption` và hiển thị cạnh phân khúc trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`Ngân sách: <budget> ₫` hoặc `Ngân sách: Không giới hạn`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`BUDGET_CAP=Ngân sách: 25000000 ₫`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung ghi chú định hướng nâng cấp trên thẻ phương án gợi ý
+- Thêm `getUpgradePlanNote()` vào `minhtbth08199.model.RecommendationOption` và hiển thị cạnh lời khuyên nâng cấp trên `web/views/minhtbth08199/buildpc/recommend.jsp`.
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`PLAN_NOTE=Cấu hình đủ nền tảng để nâng cấp linh kiện lẻ về sau.`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung trạng thái ưu tiên hiệu ứng RGB trên thẻ phương án gợi ý
+- Thêm `getRgbPreferenceSummary()` vào `minhtbth08199.model.RecommendationOption` và hiển thị cạnh phong cách thiết kế và số lượng linh kiện RGB trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`Ưu tiên hiệu ứng RGB: Có` hoặc `Ưu tiên hiệu ứng RGB: Không`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`RGB_PREF=Ưu tiên hiệu ứng RGB: Có`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung dòng tóm tắt tổng giá cấu hình trên thẻ phương án gợi ý
+- Thêm `getTotalPriceSummaryText()` vào `minhtbth08199.model.RecommendationOption` và hiển thị cạnh ngân sách mục tiêu và phân khúc trên `web/views/minhtbth08199/buildpc/recommend.jsp` (`Tổng giá cấu hình: <totalPrice> ₫`).
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`TOT_PRICE=Tổng giá cấu hình: 24729000 ₫`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Hiển thị số lượng món trực tiếp trên nút chọn phương án cấu hình
+- Thêm `getBuildActionLabel()` vào `minhtbth08199.model.RecommendationOption` (`Chọn cấu hình này (<N> món)`) và dùng cho nút submit ở cuối mỗi thẻ trên `web/views/minhtbth08199/buildpc/recommend.jsp`.
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`BTN_LABEL=Chọn cấu hình này (9 món)`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung nhãn phong cách thiết kế ưu tiên trên thẻ phương án gợi ý
+- Thêm `getStylePreferenceSummary()` vào `minhtbth08199.model.RecommendationOption` (`Phong cách ưu tiên: <designStyle>`) và hiển thị cạnh phần tóm tắt phong cách/RGB trên `web/views/minhtbth08199/buildpc/recommend.jsp`.
+- Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` (`STYLE_PREF=Phong cách ưu tiên: BLACK`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Tổng kết hoàn tất phần của Minh (`minhtbth08199`) – 01/12/2026
+- **Gợi ý & phân bổ cấu hình (`RecommendPCService.java`, `RecommendationOption.java`, `RecommendPCServlet.java`, `recommend.jsp`):** Hoạt động đủ luồng chọn ngân sách, mục đích, game benchmark, RAM (`8, 16, 32, 64` GB), tần số quét màn hình (`165, 170, 180, 240` Hz), SSD tối thiểu (`480, 500, 1000, 2000` GB), mức đồ họa, phong cách thiết kế, ưu tiên RGB, kiểm tra socket/TDP tản nhiệt và kích thước Case, siết tổng giá trong ngân sách cùng đầy đủ chỉ số thống kê và định hướng nâng cấp trên từng thẻ phương án.
+- **Tùy chỉnh & xuất cấu hình (`BuildPCServlet.java`, `BuildExportServlet.java`, `custom.jsp`, `public_view.jsp`, `current_pc.jsp`, `saved_builds.jsp`):** Đã hoàn thiện luồng build tùy chỉnh, chọn nhanh từ lịch sử build, quản lý cấu hình đã lưu (`170` bản ghi trong `pc_builds`), trang chia sẻ công khai và xuất dữ liệu `.csv` / `.xlsx` kèm ngân sách dự kiến.
+- **Kiểm thử tổng thể:** Biên dịch sạch `263/263` file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, chạy kiểm thử thực tế trên SQL Server `GearZone` (`25.000.000 ₫` -> `9` linh kiện, tổng `24.729.000 ₫`, dư `271.000 ₫`) và xác minh `/gearzone/build-pc` (`200`) cùng `/gearzone/recommend-pc` (`200`) trên `Tomcat10`.

@@ -54,8 +54,8 @@ public class RecommendPCServlet extends HttpServlet {
             String gameValue = request.getParameter("gameProfile");
             List<Integer> selectedGameIds = selectedGameIds(request, preset, gameValue);
             String game = preset ? normalizeGameChoice(gameValue) : firstSelectedGameProfile(request);
-            if (preset && !List.of("valorant", "lol", "cs2").contains(game)) {
-                throw new IllegalArgumentException("Gợi ý nhanh hiện chỉ hỗ trợ Valorant, Liên Minh Huyền Thoại và Counter-Strike 2.");
+            if (preset && (game == null || game.isBlank())) {
+                throw new IllegalArgumentException("Vui lòng chọn game hợp lệ từ danh sách.");
             }
             String resolution = allowed(request.getParameter("resolution") == null && preset ? "1080p" : request.getParameter("resolution"), "1080p", "1440p", "2K", "4K");
             List<Integer> refreshRates = recommend.availableMonitorRefreshRates();
@@ -289,9 +289,8 @@ public class RecommendPCServlet extends HttpServlet {
         if (values == null) return ids;
         if (values.length > 5) throw new IllegalArgumentException("Chỉ chọn tối đa 5 game để gợi ý.");
         for (String value : values) {
+            if (value == null || value.isBlank()) continue;
             String profile = normalizeGameChoice(value);
-            if (!List.of("valorant", "lol", "cs2", "minecraft", "pubg").contains(profile))
-                throw new IllegalArgumentException("Danh sách game không hợp lệ.");
             for (Games item : active) {
                 if (normalizeGameChoice(item.getGameName()).equals(profile) && activeIds.contains(item.getGameId())) {
                     if (!ids.contains(item.getGameId())) ids.add(item.getGameId());
@@ -305,10 +304,12 @@ public class RecommendPCServlet extends HttpServlet {
     private String firstSelectedGameProfile(HttpServletRequest request) {
         String[] values = request.getParameterValues("gameProfiles");
         if (values == null || values.length == 0) return "general";
-        String profile = normalizeGameChoice(values[0]);
-        if (!List.of("valorant", "lol", "cs2", "minecraft", "pubg").contains(profile))
-            throw new IllegalArgumentException("Game đã chọn không hợp lệ.");
-        return profile;
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return normalizeGameChoice(value);
+            }
+        }
+        return "general";
     }
 
     private String gameName(int gameId) {

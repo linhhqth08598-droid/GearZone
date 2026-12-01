@@ -140,9 +140,37 @@
                                                 <p class="mb-2"><strong>Mã Ticket:</strong> #${t.ticketCode}</p>
                                                 <p class="mb-2"><strong>Loại:</strong> ${t.ticketType}</p>
                                                 <p class="mb-3"><strong>Nội dung:</strong> <c:out value='${t.content}'/></p>
-                                                <small class="text-muted fst-italic">
+                                                <small class="text-muted fst-italic d-block mb-3">
                                                     <i class="far fa-clock me-1"></i> Ngày gửi: <fmt:formatDate value="${t.createdAt}" pattern="dd/MM/yyyy HH:mm"/>
                                                 </small>
+                                                <div class="border-top pt-3">
+                                                    <div class="fw-semibold small mb-2">Trao đổi trong ticket:</div>
+                                                    <c:set var="msgs" value="${ticketMessagesMap[t.ticketId]}"/>
+                                                    <c:choose>
+                                                        <c:when test="${empty msgs}">
+                                                            <div class="text-muted small mb-2">Chưa có tin nhắn phản hồi.</div>
+                                                        </c:when>
+                                                        <c:otherwise>
+                                                            <div class="d-flex flex-column gap-2 mb-3">
+                                                                <c:forEach var="m" items="${msgs}">
+                                                                    <div class="p-2 bg-white border rounded-3 small">
+                                                                        <div class="d-flex justify-content-between text-muted mb-1">
+                                                                            <span>Người gửi #${m.senderId}</span>
+                                                                            <span><fmt:formatDate value="${m.createdAt}" pattern="dd/MM/yyyy HH:mm"/></span>
+                                                                        </div>
+                                                                        <div><c:out value='${m.message}'/></div>
+                                                                    </div>
+                                                                </c:forEach>
+                                                            </div>
+                                                        </c:otherwise>
+                                                    </c:choose>
+                                                    <form action="${pageContext.request.contextPath}/user/support" method="post" class="d-flex gap-2">
+                                                        <input type="hidden" name="action" value="sendMessage">
+                                                        <input type="hidden" name="ticketId" value="${t.ticketId}">
+                                                        <input type="text" name="message" class="form-control form-control-sm" required placeholder="Nhập tin nhắn bổ sung...">
+                                                        <button type="submit" class="btn btn-sm btn-primary text-nowrap">Gửi</button>
+                                                    </form>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>

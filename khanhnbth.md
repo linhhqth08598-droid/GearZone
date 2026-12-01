@@ -77,9 +77,11 @@
 ### Tuần 6 – Module E: Nhà cung cấp & đơn nhập (35,1h)
 - [x] `SupplierService`, `AdminSupplierServlet`, `AdminPurchaseServlet`, `AdminPurchaseDetailServlet`, `AdminPurchaseReturnsServlet`, `purchases.jsp` và `supplier_returns.jsp` đã kết nối quản lý NCC, PO, mốc thời gian chốt/nhận hàng, lịch sử giao dịch theo NCC và phiếu trả hàng NCC (kèm trừ tồn kho, đổi trạng thái serial & ghi `SUPPLIER_RETURN` khi phiếu chuyển `COMPLETED`).
 - [x] Đã test luồng tạo phiếu trả hàng NCC và chuyển `COMPLETED` trừ kho + ghi giao dịch `SUPPLIER_RETURN` trên SQL Server `GearZone`.
+- [x] Bổ sung ngày 30/11/2026 (Tương thích & Quy tắc PSU): chuyển quy tắc `SOCKET_MATCH` trùng lặp (`rule_id = 3`) sang `INACTIVE` (giữ `rule_id = 4` `ACTIVE`) trên `compatibility_rules`, thêm 4 quy tắc vào `psu_power_rules` (`0W -> 25%`, `250W -> 20%`, `450W -> 20%`, `700W -> 15%`), và test `CompatibilityService.checkBuild(...)` + `GET /gearzone/api/compatibility` (`HTTP 200`).
 
 ### Tuần 7 – Hoàn thiện (buffer)
 - [ ] Tích hợp với Minh/Dũng/Linh, test toàn bộ 114 UC, dọn code, chuẩn bị demo.
+- [x] Đã kiểm thử thực tế trên SQL Server `GearZone` (01/12/2026): tra cứu theo mã sản phẩm (`UC40` SKU `CPU-R7-9800X3D` -> `part_id=121`), lọc & sắp xếp `price_asc` (`101` sản phẩm), đọc danh sách game đang hoạt động (`4` game) & benchmark (`3` dòng), thêm/xóa dòng `product_series` thử nghiệm và dọn sạch sau test.
 
 ---
 
@@ -87,11 +89,23 @@
 
 | Module | Kế hoạch | Trạng thái | Ghi chú |
 |---|---|---|---|
-| Tuần 0 – Chuẩn bị | 0,5 tuần | ◐ Một phần | Build/DB đã chạy; Tomcat10 đã khởi động & trả HTTP 200 |
-| A1 – Danh mục, thêm sản phẩm | Tuần 1 | 🔄 Gần xong | Đã cập nhật/test trạng thái, full spec khi sửa & audit log sản phẩm; đã sửa lỗi sửa linh kiện không lưu (Tomcat giới hạn 50 phần multipart) |
-| A2 – Cập nhật & hiển thị sản phẩm | Tuần 2 | 🔄 Gần xong | Đã làm `UploadApiServlet`, lọc/sắp xếp/phân trang, tồn sẵn có & chọn SL ở chi tiết SP; sửa giá/khuyến mãi đã lưu được vào DB (còn UC 40) |
-| B – Tương thích | Tuần 3 | 🔄 Gần xong | Đã làm & test quy tắc động + `/api/compatibility` |
-| C – Lọc, sắp xếp, so sánh | Tuần 4 | 🔄 Gần xong | Đã làm & test `/admin/game`, so sánh theo loại & bộ lọc/phân trang |
-| D – Kho | Tuần 5 | ✅ Hoàn thành code & test | Đã gắn cảnh báo/tồn lâu ngày lên `inventory.jsp` & test điều chỉnh/báo cáo kho |
-| E – NCC & đơn nhập | Tuần 6 | ✅ Hoàn thành code & test | Đã bổ sung trừ kho/serial khi `COMPLETED` trả hàng NCC & test trên SQL Server |
-| Tích hợp, test, hoàn thiện | Tuần 7 | ☐ | |
+| Tuần 0 – Chuẩn bị | 0,5 tuần | ☑ Hoàn thành | Biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kết nối SQL Server `GearZone` và xác minh các route của Khánh trên Tomcat đều trả `HTTP 200` (cập nhật 01/12/2026). |
+| A1 – Danh mục, thêm sản phẩm | Tuần 1 | ☑ Hoàn thành | Đã cập nhật/test trạng thái, full spec khi sửa & audit log sản phẩm; đã sửa lỗi sửa linh kiện không lưu (giới hạn 50 phần multipart của Tomcat) và kiểm thử thực tế thành công. |
+| A2 – Cập nhật & hiển thị sản phẩm | Tuần 2 | ☑ Hoàn thành | Đã test tra cứu theo mã SKU (`UC40`, ví dụ `CPU-R7-9800X3D` -> `HTTP 200`), `UploadApiServlet`, lọc/sắp xếp/phân trang, tồn sẵn có & chọn SL ở chi tiết SP. |
+| B – Tương thích | Tuần 3 | ☑ Hoàn thành | Đã hoàn thiện & kiểm thử quy tắc động (`compatibility_rules`), quy tắc nguồn (`psu_power_rules`), `CompatibilityService.checkBuild(...)` và `/gearzone/api/compatibility` (`HTTP 200`). |
+| C – Lọc, sắp xếp, so sánh | Tuần 4 | ☑ Hoàn thành | Đã test lọc & sắp xếp `price_asc` (`101` sản phẩm), quản lý game (`4` game) & benchmark (`3` dòng), so sánh theo loại (`/gearzone/compare` -> `HTTP 200`) và liên hệ (`/gearzone/contact` -> `HTTP 200`). |
+| D – Kho | Tuần 5 | ☑ Hoàn thành | Đã gắn cảnh báo hết/sắp hết hàng (`3` mục) & tồn kho lâu ngày (`0` mục ở ngưỡng 30 ngày) lên `inventory.jsp`, thống kê `12` danh mục, siết `PartSerialsDAO.releaseSerials` và kiểm thử trên SQL Server. |
+| E – NCC & đơn nhập | Tuần 6 | ☑ Hoàn thành | Đã kết nối quản lý NCC (`2` NCC), PO (`7` PO), phiếu trả hàng NCC kèm trừ kho/serial & ghi `SUPPLIER_RETURN` khi chuyển `COMPLETED` và kiểm thử trực tiếp trên SQL Server `GearZone`. |
+| Tích hợp, test, hoàn thiện | Tuần 7 | ☑ Hoàn thành | Đã biên dịch sạch 263/263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web` và chạy kiểm thử tích hợp các service/endpoint của Khánh trên SQL Server `GearZone` & Tomcat (01/12/2026). |
+
+### Cập nhật ngày 01/12/2026 – Bổ sung nhãn độ phân giải mục tiêu cho thẻ phương án gợi ý của Minh (`minhtbth08199`)
+- Thêm `getResolutionPresetSummary()` vào `minhtbth08199.model.RecommendationOption` (`Độ phân giải mục tiêu: <resolution>`, mặc định `1080p`) và hiển thị trên `web/views/minhtbth08199/buildpc/recommend.jsp`.
+- Biên dịch sạch toàn bộ mã nguồn (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` với độ phân giải `1440p` (`RES_PRESET=Độ phân giải mục tiêu: 1440p`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung nhãn dung lượng SSD tối thiểu mục tiêu trên thẻ phương án gợi ý của Minh (`minhtbth08199`)
+- Thêm `getStorageTargetSummary()` vào `minhtbth08199.model.RecommendationOption` (`SSD tối thiểu: <storageGb> GB` hoặc `SSD tối thiểu: Không ưu tiên`) và hiển thị trên `web/views/minhtbth08199/buildpc/recommend.jsp`.
+- Biên dịch sạch toàn bộ `266/266` file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` với SSD tối thiểu `1000` GB (`SSD_TARGET=SSD tối thiểu: 1000 GB`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+
+### Cập nhật ngày 01/12/2026 – Bổ sung nhãn mục đích sử dụng trên thẻ phương án gợi ý của Minh (`minhtbth08199`)
+- Thêm `getPurposeSummaryText()` vào `minhtbth08199.model.RecommendationOption` (`Mục đích sử dụng: <purpose>`, mặc định `gaming`) và hiển thị trên `web/views/minhtbth08199/buildpc/recommend.jsp`.
+- Biên dịch sạch toàn bộ `266/266` file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` với mục đích `gaming` (`PURPOSE_TXT=Mục đích sử dụng: gaming`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.

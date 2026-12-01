@@ -15,7 +15,7 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.List;
 
-@WebServlet(name = "NotificationServlet", urlPatterns = {"/user/notifications"})
+@WebServlet(name = "NotificationServlet", urlPatterns = {"/user/notifications", "/notifications"})
 public class NotificationServlet extends HttpServlet {
 
     private NotificationService service = new NotificationService();
