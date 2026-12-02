@@ -85,6 +85,9 @@ public class CompatibilityService {
         int ramQty = Math.max(1, parts.getOrDefault("ramQty", 1));
         int vgaId = parts.getOrDefault("vga", 0);
         int ssdId = parts.getOrDefault("ssd", 0);
+        int hddId = parts.getOrDefault("hdd", 0);
+        int m2UsedCount = Math.max(0, parts.getOrDefault("m2Count", 0));
+        int sataUsedCount = Math.max(0, parts.getOrDefault("sataCount", 0));
         int psuId = parts.getOrDefault("psu", 0);
         int caseId = parts.getOrDefault("case", 0);
         int coolerId = parts.getOrDefault("cooler", 0);
@@ -107,6 +110,7 @@ public class CompatibilityService {
             CaseInfo pcCase = caseId > 0 ? loadCase(conn, caseId) : null;
             CoolerInfo cooler = coolerId > 0 ? loadCooler(conn, coolerId) : null;
             StorageInfo ssd = ssdId > 0 ? loadStorage(conn, ssdId) : null;
+            StorageInfo hdd = hddId > 0 ? loadStorage(conn, hddId) : null;
             MonitorInfo monitor = monitorId > 0 ? loadMonitor(conn, monitorId) : null;
 
             // Áp dụng quy tắc cấu hình động từ bảng compatibility_rules (nếu có quy tắc ACTIVE tương ứng)
@@ -205,16 +209,51 @@ public class CompatibilityService {
                 }
             }
 
-            // 7. Ổ cứng SSD/NVMe <-> Mainboard (UC 60-62)
-            if (ssd != null && main != null) {
-                boolean isM2 = containsIgnoreCase(ssd.formFactor, "M.2") || containsIgnoreCase(ssd.storageType, "NVMe");
-                boolean isNvme = containsIgnoreCase(ssd.storageType, "NVMe") || containsIgnoreCase(ssd.iface, "NVMe");
-                if (isM2 && main.m2SlotsCount <= 0) {
-                    String msg = "Mainboard không có khe M.2 để lắp ổ cứng " + ssd.name + ".";
+            // 7. Ổ cứng SSD/NVMe/SATA/HDD <-> Mainboard (UC 60-62)
+            if (main != null) {
+                int neededM2 = m2UsedCount;
+                int neededSata = sataUsedCount;
+                if (ssd != null) {
+                    boolean isM2 = containsIgnoreCase(ssd.formFactor, "M.2") || containsIgnoreCase(ssd.storageType, "NVMe");
+                    boolean isNvme = containsIgnoreCase(ssd.storageType, "NVMe") || containsIgnoreCase(ssd.iface, "NVMe");
+                    if (isM2) {
+                        neededM2 = Math.max(1, neededM2);
+                        if (main.m2SlotsCount <= 0) {
+                            String msg = "Mainboard không có khe M.2 để lắp ổ cứng " + ssd.name + ".";
+                            result.addError(msg);
+                            loggedReasons.add(msg);
+                        } else if (neededM2 > main.m2SlotsCount) {
+                            String msg = "Số khe M.2 đang dùng/cần (" + neededM2 + " khe) vượt quá số khe M.2 của Mainboard (" + main.m2SlotsCount + " khe).";
+                            result.addError(msg);
+                            loggedReasons.add(msg);
+                        } else if (isNvme && !main.supportsNvme) {
+                            String msg = "Khe M.2 của Mainboard không hỗ trợ giao thức NVMe cho ổ " + ssd.name + ".";
+                            result.addError(msg);
+                            loggedReasons.add(msg);
+                        }
+                    } else if (containsIgnoreCase(ssd.iface, "SATA") || containsIgnoreCase(ssd.storageType, "SATA")) {
+                        neededSata = Math.max(1, neededSata);
+                    }
+                }
+                if (hdd != null) {
+                    boolean hddIsM2 = containsIgnoreCase(hdd.formFactor, "M.2");
+                    if (hddIsM2) {
+                        neededM2 += 1;
+                        if (main.m2SlotsCount < neededM2) {
+                            String msg = "Số khe M.2 (" + neededM2 + ") vượt quá số khe M.2 của Mainboard (" + main.m2SlotsCount + " khe).";
+                            result.addError(msg);
+                            loggedReasons.add(msg);
+                        }
+                    } else {
+                        neededSata = Math.max(1, neededSata);
+                    }
+                }
+                if (neededSata > 0 && main.sataPortsCount <= 0) {
+                    String msg = "Mainboard không có cổng SATA để lắp ổ lưu trữ SATA/HDD (" + neededSata + " cổng cần dùng).";
                     result.addError(msg);
                     loggedReasons.add(msg);
-                } else if (isNvme && !main.supportsNvme) {
-                    String msg = "Khe M.2 của Mainboard không hỗ trợ giao thức NVMe cho ổ " + ssd.name + ".";
+                } else if (neededSata > main.sataPortsCount) {
+                    String msg = "Số cổng SATA cần dùng (" + neededSata + " cổng) vượt quá số cổng SATA của Mainboard (" + main.sataPortsCount + " cổng).";
                     result.addError(msg);
                     loggedReasons.add(msg);
                 }
@@ -292,7 +331,7 @@ public class CompatibilityService {
         private MainInfo loadMain(Connection conn, int id) throws Exception {
         String sql = "SELECT m.socket_id, s.socket_name, m.chipset, m.form_factor, m.ram_standard, "
                    + "m.ram_slots, m.max_ram_speed_mhz, m.max_ram_capacity_gb, m.m2_slots_count, "
-                   + "m.supports_nvme, m.pcie_generation, m.cpu_power_connectors, m.supported_cpu_generations "
+                   + "m.supports_nvme, m.pcie_generation, m.sata_ports_count, m.cpu_power_connectors, m.supported_cpu_generations "
                    + "FROM spec_mainboard m LEFT JOIN socket_types s ON m.socket_id = s.socket_id "
                    + "WHERE m.part_id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -311,6 +350,7 @@ public class CompatibilityService {
                 info.m2SlotsCount = rs.getInt("m2_slots_count");
                 info.supportsNvme = rs.getBoolean("supports_nvme");
                 info.pcieGeneration = rs.getString("pcie_generation");
+                info.sataPortsCount = rs.getInt("sata_ports_count");
                 info.supportedCpuGenerations = rs.getString("supported_cpu_generations");
                 return info;
             }
@@ -564,7 +604,7 @@ public class CompatibilityService {
 
     // Inner DTOs nội bộ
     private static class CpuInfo { int socketId, tdpWatts; String socketName, supportedRamType, generation; }
-    private static class MainInfo { int socketId, ramSlots, maxRamSpeedMhz, maxRamCapacityGb, m2SlotsCount; boolean supportsNvme; String socketName, chipset, formFactor, ramStandard, pcieGeneration, supportedCpuGenerations; }
+    private static class MainInfo { int socketId, ramSlots, maxRamSpeedMhz, maxRamCapacityGb, m2SlotsCount, sataPortsCount; boolean supportsNvme; String socketName, chipset, formFactor, ramStandard, pcieGeneration, supportedCpuGenerations; }
     private static class RamInfo { String ddrType; int capacityGb, busSpeedMhz, moduleCount; }
     private static class VgaInfo { int recommendedPsuWatts, tgpWatts, lengthMm, hdmiPorts, displayportPorts; String powerConnectors, pcieInterface; }
     private static class PsuInfo { int wattage, pcieConnectorsCount, epsConnectorsCount; boolean has12vhpwr; String formFactor; }

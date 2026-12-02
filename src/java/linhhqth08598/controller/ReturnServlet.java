@@ -49,8 +49,9 @@ public class ReturnServlet extends HttpServlet {
             int partId = Integer.parseInt(request.getParameter("partId"));
             int quantity = Integer.parseInt(request.getParameter("quantity"));
             String reason = request.getParameter("reason");
+            String serial = request.getParameter("serialNumber");
 
-            String error = returnService.createReturnRequest(orderId, partId, quantity, reason);
+            String error = returnService.createReturnRequest(user.getUserId(), orderId, partId, quantity, reason, serial);
             
             if (error == null) {
                 session.setAttribute("message", "Gửi yêu cầu đổi trả thành công! Vui lòng chờ duyệt.");

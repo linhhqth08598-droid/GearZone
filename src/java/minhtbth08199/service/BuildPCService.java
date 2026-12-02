@@ -56,6 +56,39 @@ public class BuildPCService {
         try (Connection con = DBConnect.getConnection()) { con.setAutoCommit(false); try { details.remove(con, buildId, partId); builds.updateTotal(con, buildId); con.commit(); refreshCompatibility(buildId); return builds.findById(buildId); } catch (Exception e) { con.rollback(); throw e; } }
         catch (Exception e) { throw new IllegalStateException("Không thể xóa linh kiện", e); }
     }
+
+    public PcBuilds replacePart(int buildId, int oldPartId, int newPartId, int quantity) {
+        if (quantity < 1 || quantity > 32) {
+            throw new IllegalArgumentException("Số lượng linh kiện không hợp lệ");
+        }
+        if (builds.findById(buildId) == null) {
+            throw new IllegalArgumentException("Cấu hình không tồn tại");
+        }
+        Parts replacement = parts.findAvailableById(newPartId);
+        if (replacement == null) {
+            throw new IllegalArgumentException("Linh kiện thay thế không tồn tại, đã ngừng bán hoặc hết hàng");
+        }
+        double price = replacement.getSalePrice() != null ? replacement.getSalePrice() : replacement.getBasePrice();
+        try (Connection con = DBConnect.getConnection()) {
+            con.setAutoCommit(false);
+            try {
+                if (oldPartId > 0) {
+                    details.remove(con, buildId, oldPartId);
+                }
+                details.removeOtherPartsInCategory(con, buildId, replacement.getCategoryId(), newPartId);
+                details.upsert(con, buildId, newPartId, quantity, price);
+                builds.updateTotal(con, buildId);
+                con.commit();
+                refreshCompatibility(buildId);
+                return builds.findById(buildId);
+            } catch (Exception e) {
+                con.rollback();
+                throw e;
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("Không thể thay thế linh kiện trong cấu hình", e);
+        }
+    }
     public PcBuilds get(int buildId) { return builds.findById(buildId); }
     public PcBuilds getShared(String token) { return token == null ? null : builds.findByShareToken(token); }
     public boolean isAvailablePart(int partId) { return parts.findAvailableById(partId) != null; }

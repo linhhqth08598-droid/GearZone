@@ -71,6 +71,40 @@ public class BuildApiServlet extends HttpServlet {
                 builds.removePart(buildId, intParameter(request, "partId"));
                 out.print(stateJson(buildId)); return;
             }
+            if ("/replace".equals(path)) {
+                int oldPartId = intParameter(request, "oldPartId");
+                int newPartId = intParameter(request, "newPartId");
+                int quantity = request.getParameter("quantity") != null ? intParameter(request, "quantity") : 1;
+                builds.replacePart(buildId, oldPartId, newPartId, quantity);
+                out.print(stateJson(buildId)); return;
+            }
+            if ("/alternatives".equals(path)) {
+                int categoryId = intParameter(request, "categoryId");
+                int currentPartId = request.getParameter("currentPartId") != null ? intParameter(request, "currentPartId") : 0;
+                String mode = request.getParameter("mode") == null ? "BALANCED" : request.getParameter("mode").trim();
+                Double maxPrice = null;
+                if (request.getParameter("maxPrice") != null && !request.getParameter("maxPrice").isBlank()) {
+                    maxPrice = Double.parseDouble(request.getParameter("maxPrice").trim());
+                }
+                Integer minPerf = null;
+                if (request.getParameter("minPerf") != null && !request.getParameter("minPerf").isBlank()) {
+                    minPerf = Integer.parseInt(request.getParameter("minPerf").trim());
+                }
+                minhtbth08199.service.RecommendPCService recService = new minhtbth08199.service.RecommendPCService();
+                List<Parts> alts = recService.findReplacementCandidates(categoryId, currentPartId, mode, maxPrice, minPerf, 8);
+                StringBuilder json = new StringBuilder("{\"items\":[");
+                for (Parts part : alts) {
+                    if (json.charAt(json.length() - 1) != '[') json.append(',');
+                    double pPrice = part.getSalePrice() != null ? part.getSalePrice() : part.getBasePrice();
+                    int score = part.getGamingPerformanceScore() == null ? 0 : part.getGamingPerformanceScore();
+                    json.append("{\"id\":").append(part.getPartId())
+                        .append(",\"name\":\"").append(escape(part.getPartName()))
+                        .append("\",\"price\":").append(pPrice)
+                        .append(",\"score\":").append(score).append('}');
+                }
+                out.print(json.append("]}").toString());
+                return;
+            }
             response.setStatus(HttpServletResponse.SC_NOT_FOUND);
             out.print("{\"error\":\"Không tìm thấy API\"}");
         } catch (Exception e) {

@@ -32,6 +32,96 @@ public class RecommendPCService {
         return catalog.findAvailableSsdCapacities();
     }
 
+    public List<Parts> findReplacementCandidates(int categoryId, int excludePartId, String mode,
+                                                 Double maxPrice, Integer minPerfScore, int limit) {
+        if (categoryId < 1 || categoryId > 11) {
+            return List.of();
+        }
+        String cleanMode = mode == null ? "BALANCED" : mode.trim().toUpperCase(java.util.Locale.ROOT);
+        String orderBy = switch (cleanMode) {
+            case "LOWER_COST", "SAVING", "EQUAL_PERF_CHEAPER" ->
+                "COALESCE(p.sale_price, p.base_price) ASC, COALESCE(p.gaming_performance_score, 0) DESC";
+            case "HIGHER_PERF", "UPGRADE_SPARE" ->
+                "COALESCE(p.gaming_performance_score, 0) DESC, COALESCE(p.sale_price, p.base_price) ASC";
+            default ->
+                "COALESCE(p.gaming_performance_score, 0) DESC, COALESCE(p.sale_price, p.base_price) ASC";
+        };
+
+        StringBuilder sql = new StringBuilder(
+                "SELECT TOP (?) p.* FROM parts p "
+                + "JOIN categories c ON c.category_id = p.category_id "
+                + "JOIN inventory i ON i.part_id = p.part_id "
+                + "WHERE p.category_id = ? AND p.part_id <> ? "
+                + "AND c.status = 'ACTIVE' AND p.status = 'ACTIVE' AND i.status = 'ACTIVE' "
+                + "AND (i.stock_quantity - i.reserved_quantity) > 0 ");
+        if (maxPrice != null && Double.isFinite(maxPrice) && maxPrice > 0) {
+            sql.append("AND COALESCE(p.sale_price, p.base_price) <= ? ");
+        }
+        if (minPerfScore != null && minPerfScore > 0) {
+            sql.append("AND COALESCE(p.gaming_performance_score, 0) >= ? ");
+        }
+        sql.append("ORDER BY ").append(orderBy);
+
+        List<Parts> out = new ArrayList<>();
+        try (java.sql.Connection con = fourSome.url.DBConnect.getConnection();
+             java.sql.PreparedStatement ps = con.prepareStatement(sql.toString())) {
+            int idx = 1;
+            ps.setInt(idx++, Math.max(1, Math.min(limit, 20)));
+            ps.setInt(idx++, categoryId);
+            ps.setInt(idx++, excludePartId);
+            if (maxPrice != null && Double.isFinite(maxPrice) && maxPrice > 0) {
+                ps.setDouble(idx++, maxPrice);
+            }
+            if (minPerfScore != null && minPerfScore > 0) {
+                ps.setInt(idx++, minPerfScore);
+            }
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Parts p = new Parts();
+                    p.setPartId(rs.getInt("part_id"));
+                    p.setCategoryId(rs.getInt("category_id"));
+                    p.setPartName(rs.getString("part_name"));
+                    p.setBasePrice(rs.getDouble("base_price"));
+                    double sale = rs.getDouble("sale_price");
+                    p.setSalePrice(rs.wasNull() ? null : sale);
+                    p.setIsRgb(rs.getBoolean("is_rgb"));
+                    p.setGamingPerformanceScore(rs.getInt("gaming_performance_score"));
+                    p.setStatus(rs.getString("status"));
+                    out.add(p);
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return out;
+    }
+
+    public double calculateReplacementSavings(Parts currentPart, Parts replacementPart) {
+        if (currentPart == null || replacementPart == null) {
+            return 0.0;
+        }
+        return price(currentPart) - price(replacementPart);
+    }
+
+    public double calculateTotalWithAssembly(double buildTotalPrice, String assemblyMode) {
+        double base = Math.max(0.0, buildTotalPrice);
+        if ("AT_STORE".equalsIgnoreCase(assemblyMode)) {
+            return base + dungntth08581.service.AssemblyService.feeOf(dungntth08581.service.AssemblyService.AT_STORE);
+        }
+        if ("DELIVER_ASSEMBLED".equalsIgnoreCase(assemblyMode)) {
+            return base + dungntth08581.service.AssemblyService.feeOf(dungntth08581.service.AssemblyService.DELIVER);
+        }
+        return base;
+    }
+
+    public double calculateTotalAfterPromotions(int userId, String couponCode, double shippingFee) {
+        dungntth08581.service.PromotionService promoService = new dungntth08581.service.PromotionService();
+        dungntth08581.service.PromotionService.Result res = promoService.preview(userId, couponCode, Math.max(0.0, shippingFee));
+        double goodsAfterPromo = res.getSubtotal().subtract(res.getGoodsDiscount()).max(java.math.BigDecimal.ZERO).doubleValue();
+        double effectiveShipping = Math.max(0.0, shippingFee) - res.getShippingDiscount().max(java.math.BigDecimal.ZERO).doubleValue();
+        return Math.max(0.0, goodsAfterPromo) + Math.max(0.0, effectiveShipping);
+    }
+
     public List<Parts> recommend(double budget, String purpose, String priority, String game, int ramGb, int fps) {
         return recommend(budget, purpose, priority, game, ramGb, fps, List.of(), "1080p", "HIGH", 0, false, "ANY");
     }

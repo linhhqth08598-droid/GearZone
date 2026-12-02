@@ -99,6 +99,34 @@ public class CatalogService {
         return productSeriesDAO.getAll();
     }
 
+    /** UC 22: thêm dòng sản phẩm, có kiểm tra hợp lệ và trùng tên trong cùng thương hiệu. Trả null nếu thành công. */
+    public String saveSeries(int brandId, String seriesName, Users adminUser) {
+        if (brandId <= 0) {
+            return "Vui lòng chọn thương hiệu!";
+        }
+        if (seriesName == null || seriesName.trim().isEmpty()) {
+            return "Tên dòng sản phẩm không được để trống!";
+        }
+        if (seriesName.trim().length() > 100) {
+            return "Tên dòng sản phẩm tối đa 100 ký tự!";
+        }
+        String dup = "SELECT 1 FROM [product_series] WHERE brand_id = ? AND LOWER(series_name) = LOWER(?)";
+        try (Connection con = DBConnect.getConnection();
+             PreparedStatement ps = con.prepareStatement(dup)) {
+            ps.setInt(1, brandId);
+            ps.setString(2, seriesName.trim());
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return "Dòng sản phẩm này đã tồn tại trong thương hiệu!";
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "Lỗi hệ thống khi kiểm tra dòng sản phẩm!";
+        }
+        return addSeries(brandId, seriesName, adminUser) ? null : "Lỗi hệ thống khi lưu dòng sản phẩm!";
+    }
+
     public boolean addSeries(int brandId, String seriesName, Users adminUser) {
         if (brandId <= 0 || seriesName == null || seriesName.trim().isEmpty()) {
             return false;

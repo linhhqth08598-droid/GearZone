@@ -284,14 +284,31 @@
                                                 </c:choose>
                                             </div>
 
-                                            <div class="mb-2">
-                                                <h6 class="fw-bold text-dark mb-2">Cập nhật trạng thái:</h6>
-                                                <select name="status" class="form-select form-control">
-                                                    <option value="OPEN" ${t.status == 'OPEN' ? 'selected' : ''}>Mới (Open)</option>
-                                                    <option value="IN_PROGRESS" ${t.status == 'IN_PROGRESS' ? 'selected' : ''}>Đang xử lý</option>
-                                                    <option value="RESOLVED" ${t.status == 'RESOLVED' ? 'selected' : ''}>Đã giải quyết</option>
-                                                    <option value="CLOSED" ${t.status == 'CLOSED' ? 'selected' : ''}>Đóng</option>
-                                                </select>
+                                            <div class="mb-3">
+                                                <h6 class="fw-bold text-dark mb-2">Thông tin bổ sung:</h6>
+                                                <div class="small text-secondary">
+                                                    <span>Ưu tiên: <strong><c:out value="${t.priority}"/></strong></span>
+                                                    <c:if test="${not empty t.requirementId}"><span class="ms-3">Mã nhu cầu: <strong>#<c:out value="${t.requirementId}"/></strong></span></c:if>
+                                                    <c:if test="${not empty t.currentPcId}"><span class="ms-3">Mã PC hiện tại: <strong>#<c:out value="${t.currentPcId}"/></strong></span></c:if>
+                                                    <c:if test="${not empty t.assignedStaffId}"><span class="ms-3">NV tiếp nhận: <strong>#<c:out value="${t.assignedStaffId}"/></strong></span></c:if>
+                                                </div>
+                                            </div>
+
+                                            <div class="row g-3 mb-2">
+                                                <div class="col-md-6">
+                                                    <h6 class="fw-bold text-dark mb-2">Cập nhật trạng thái:</h6>
+                                                    <select name="status" class="form-select form-control">
+                                                        <option value="OPEN" ${t.status == 'OPEN' ? 'selected' : ''}>Mới (Open)</option>
+                                                        <option value="IN_PROGRESS" ${t.status == 'IN_PROGRESS' ? 'selected' : ''}>Đang xử lý</option>
+                                                        <option value="RESOLVED" ${t.status == 'RESOLVED' ? 'selected' : ''}>Đã giải quyết</option>
+                                                        <option value="CLOSED" ${t.status == 'CLOSED' ? 'selected' : ''}>Đóng</option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <h6 class="fw-bold text-dark mb-2">Nhân viên tiếp nhận (ID):</h6>
+                                                    <input type="number" name="assignedStaffId" class="form-control" min="1"
+                                                           value="<c:out value='${t.assignedStaffId}'/>" placeholder="Để trống nếu tự gán khi xử lý">
+                                                </div>
                                             </div>
                                         </div>
                                         <div class="modal-footer border-0 bg-light rounded-bottom-4 py-3">

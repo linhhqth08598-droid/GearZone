@@ -95,12 +95,29 @@ public class UsersDAO {
     }
 
     public boolean updateProfile(Users user) {
-        String sql = "UPDATE users SET full_name = ?, phone_number = ?, updated_at = GETDATE() WHERE user_id = ?";
+        // Đổi số điện thoại thì mất trạng thái đã xác thực (UC 5); SET đọc giá trị cũ của phone_number
+        String sql = "UPDATE users SET full_name = ?, "
+                + "is_phone_verified = CASE WHEN ISNULL(phone_number, '') = ISNULL(?, '') THEN is_phone_verified ELSE 0 END, "
+                + "phone_number = ?, updated_at = GETDATE() WHERE user_id = ?";
         try (Connection conn = DBConnect.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, user.getFullName());
             ps.setString(2, user.getPhoneNumber());
-            ps.setInt(3, user.getUserId());
+            ps.setString(3, user.getPhoneNumber());
+            ps.setInt(4, user.getUserId());
+            return ps.executeUpdate() > 0;
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return false;
+    }
+
+    /** UC 5: đánh dấu số điện thoại đã xác thực. */
+    public boolean markPhoneVerified(int userId) {
+        String sql = "UPDATE users SET is_phone_verified = 1, updated_at = GETDATE() WHERE user_id = ?";
+        try (Connection conn = DBConnect.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
             return ps.executeUpdate() > 0;
         } catch (Exception e) {
             e.printStackTrace();

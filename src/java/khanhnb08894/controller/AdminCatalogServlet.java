@@ -29,6 +29,7 @@ public class AdminCatalogServlet extends HttpServlet {
         // Sửa lại đúng tên thư mục (bỏ chữ 'th')
         if (type.equals("brand")) {
             request.setAttribute("brands", catalogService.getAllBrands());
+            request.setAttribute("seriesList", catalogService.getAllSeries());
             request.getRequestDispatcher("/views/khanhnb08894/admin/catalog_brand.jsp").forward(request, response);
         } else if (type.equals("category")) {
             request.setAttribute("categories", catalogService.getAllCategories());
@@ -114,6 +115,21 @@ public class AdminCatalogServlet extends HttpServlet {
                 session.setAttribute("error", "Dữ liệu không hợp lệ!");
             }
             response.sendRedirect(request.getContextPath() + "/admin/catalog?type=category");
+
+        } else if ("saveSeries".equals(action)) {
+            try {
+                int brandId = Integer.parseInt(request.getParameter("brandId"));
+                String seriesName = request.getParameter("seriesName");
+                String error = catalogService.saveSeries(brandId, seriesName, adminUser);
+                if (error == null) {
+                    session.setAttribute("message", "Thêm dòng sản phẩm thành công!");
+                } else {
+                    session.setAttribute("error", error);
+                }
+            } catch (Exception e) {
+                session.setAttribute("error", "Dữ liệu dòng sản phẩm không hợp lệ!");
+            }
+            response.sendRedirect(request.getContextPath() + "/admin/catalog?type=brand");
 
         } else if ("deleteCategory".equals(action)) {
             try {

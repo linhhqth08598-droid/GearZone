@@ -67,10 +67,17 @@ public class SupportServlet extends HttpServlet {
         }
 
         String type = request.getParameter("type");
+        String priority = request.getParameter("priority");
         String subject = request.getParameter("subject");
         String content = request.getParameter("content");
+        Integer requirementId = parseOptionalPositiveInt(request.getParameter("requirementId"));
+        Integer currentPcId = parseOptionalPositiveInt(request.getParameter("currentPcId"));
+        Integer orderId = parseOptionalPositiveInt(request.getParameter("orderId"));
+        Integer buildId = parseOptionalPositiveInt(request.getParameter("buildId"));
+        Integer partId = parseOptionalPositiveInt(request.getParameter("partId"));
 
-        String error = supportService.createTicket(user.getUserId(), type, subject, content);
+        String error = supportService.createTicket(user.getUserId(), type, subject, content,
+                priority, requirementId, currentPcId, orderId, buildId, partId);
         
         if (error == null) {
             session.setAttribute("message", "Gửi yêu cầu hỗ trợ thành công! Chúng tôi sẽ phản hồi sớm nhất.");
@@ -79,5 +86,17 @@ public class SupportServlet extends HttpServlet {
         }
         
         response.sendRedirect(request.getContextPath() + "/user/support");
+    }
+
+    private Integer parseOptionalPositiveInt(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            int v = Integer.parseInt(raw.trim());
+            return v > 0 ? v : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 }

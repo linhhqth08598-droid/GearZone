@@ -46,6 +46,44 @@ public class UserService {
         return usersDAO.updateProfile(currentUser) ? null : "Lỗi cập nhật hồ sơ!";
     }
 
+    // ===== UC 5: xác thực số điện thoại bằng OTP gửi qua Gmail (SMTP) =====
+    private final linhhqth08598.dao.UserVerificationsDAO verificationsDAO = new linhhqth08598.dao.UserVerificationsDAO();
+
+    /** Gửi OTP 6 số tới email của tài khoản để xác nhận chủ sở hữu số điện thoại. Trả null nếu thành công. */
+    public String sendPhoneOtp(int userId) {
+        Users u = usersDAO.findById(userId);
+        if (u == null) return "Người dùng không tồn tại!";
+        if (Validator.isBlank(u.getPhoneNumber())) return "Bạn chưa có số điện thoại, hãy cập nhật hồ sơ trước!";
+        if (Boolean.TRUE.equals(u.getIsPhoneVerified())) return "Số điện thoại đã được xác thực!";
+        verificationsDAO.deactivateOldOTPs(userId, "PHONE");
+        String otp = fourSome.util.OTPGenerator.generateOTP();
+        if (!verificationsDAO.insertOTP(userId, "PHONE", otp, 5)) return "Không thể tạo mã OTP lúc này!";
+        final String email = u.getEmail();
+        final String name = u.getFullName();
+        final String phone = u.getPhoneNumber();
+        new Thread(() -> {
+            try {
+                fourSome.util.EmailUtil.guiMaOTP(email, name, otp, 5, "Mã Xác Thực Số Điện Thoại",
+                        "Bạn đang xác thực số điện thoại " + phone + " cho tài khoản GearZone. Vui lòng nhập mã OTP dưới đây:");
+            } catch (Exception e) {
+                System.err.println("Lỗi gửi OTP xác thực SĐT: " + e.getMessage());
+            }
+        }).start();
+        return null;
+    }
+
+    /** Kiểm tra OTP và đánh dấu is_phone_verified = 1. Trả null nếu thành công. */
+    public String verifyPhone(int userId, String otp) {
+        if (otp == null || otp.trim().isEmpty()) return "Vui lòng nhập mã OTP!";
+        fourSome.model.UserVerifications uv = verificationsDAO.findValidOTP(userId, "PHONE", otp.trim());
+        if (uv == null) return "Mã OTP không đúng hoặc đã quá hạn 5 phút!";
+        if (usersDAO.markPhoneVerified(userId)) {
+            verificationsDAO.markAsVerified(uv.getVerificationId());
+            return null;
+        }
+        return "Xảy ra lỗi khi cập nhật trạng thái xác thực!";
+    }
+
     public String updateAvatar(int userId, String avatarUrl) {
         return usersDAO.updateAvatar(userId, avatarUrl) ? null : "Lỗi cập nhật ảnh đại diện!";
     }

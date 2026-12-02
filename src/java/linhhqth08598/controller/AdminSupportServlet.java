@@ -106,8 +106,17 @@ public class AdminSupportServlet extends HttpServlet {
                 return;
             }
             String status = request.getParameter("status");
+            String assigneeRaw = request.getParameter("assignedStaffId");
+            Integer assignedStaffId = null;
+            boolean updateAssignee = assigneeRaw != null;
+            if (assigneeRaw != null && !assigneeRaw.trim().isEmpty()) {
+                int parsed = Integer.parseInt(assigneeRaw.trim());
+                if (parsed > 0) {
+                    assignedStaffId = parsed;
+                }
+            }
 
-            String error = supportService.processTicket(ticketId, status, adminUser);
+            String error = supportService.processTicket(ticketId, status, assignedStaffId, updateAssignee, adminUser);
 
             if (error == null) {
                 session.setAttribute("message", "Cập nhật trạng thái ticket thành công!");

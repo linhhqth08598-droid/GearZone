@@ -85,16 +85,36 @@
                 <div class="card-body p-4">
                     <h5 class="fw-bold mb-3"><i class="fas fa-paper-plane text-primary me-2"></i>Tạo yêu cầu mới</h5>
                     <form action="${pageContext.request.contextPath}/user/support" method="POST">
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">Loại yêu cầu</label>
-                            <select name="type" class="form-select" required>
-                                <option value="TECH_SUPPORT">Hỗ trợ kỹ thuật</option>
-                                <option value="PART_QUESTION">Hỏi về linh kiện</option>
-                                <option value="BUILD_CONSULTING">Tư vấn Build PC</option>
-                                <option value="UPGRADE_CONSULTING">Tư vấn nâng cấp</option>
-                                <option value="COMPLAINT">Khiếu nại</option>
-                                <option value="PRODUCT_REPORT">Báo cáo sản phẩm lỗi</option>
-                            </select>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-7">
+                                <label class="form-label fw-semibold">Loại yêu cầu</label>
+                                <select name="type" class="form-select" required>
+                                    <option value="TECH_SUPPORT">Hỗ trợ kỹ thuật</option>
+                                    <option value="PART_QUESTION">Hỏi về linh kiện</option>
+                                    <option value="BUILD_CONSULTING">Tư vấn Build PC</option>
+                                    <option value="UPGRADE_CONSULTING">Tư vấn nâng cấp</option>
+                                    <option value="COMPLAINT">Khiếu nại</option>
+                                    <option value="PRODUCT_REPORT">Báo cáo sản phẩm lỗi</option>
+                                </select>
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label fw-semibold">Mức ưu tiên</label>
+                                <select name="priority" class="form-select">
+                                    <option value="LOW">Thấp (LOW)</option>
+                                    <option value="NORMAL" selected>Bình thường (NORMAL)</option>
+                                    <option value="HIGH">Cao (HIGH)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Mã nhu cầu (tùy chọn)</label>
+                                <input type="number" name="requirementId" class="form-control" min="1" placeholder="VD: 12">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Mã PC hiện tại (tùy chọn)</label>
+                                <input type="number" name="currentPcId" class="form-control" min="1" placeholder="VD: 5">
+                            </div>
                         </div>
                         <div class="mb-3">
                             <label class="form-label fw-semibold">Tiêu đề</label>

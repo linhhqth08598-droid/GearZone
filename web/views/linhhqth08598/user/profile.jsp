@@ -107,6 +107,37 @@
                                 
                                 <button type="submit" class="btn btn-danger px-4 py-2">Lưu thay đổi</button>
                             </form>
+
+                            <%-- UC 5: xác thực số điện thoại bằng OTP gửi qua Gmail --%>
+                            <hr class="my-4">
+                            <h6 class="fw-bold mb-3"><i class="fas fa-mobile-alt text-danger me-2"></i>Xác thực số điện thoại</h6>
+                            <c:choose>
+                                <c:when test="${empty sessionScope.loggedUser.phoneNumber}">
+                                    <p class="text-muted mb-0">Hãy nhập số điện thoại ở trên rồi lưu để xác thực.</p>
+                                </c:when>
+                                <c:when test="${sessionScope.loggedUser.isPhoneVerified}">
+                                    <span class="badge bg-success"><i class="fas fa-check-circle me-1"></i>Số <c:out value="${sessionScope.loggedUser.phoneNumber}"/> đã được xác thực</span>
+                                </c:when>
+                                <c:otherwise>
+                                    <p class="mb-2">Số <strong><c:out value="${sessionScope.loggedUser.phoneNumber}"/></strong>
+                                        <span class="badge bg-warning text-dark">Chưa xác thực</span></p>
+                                    <small class="text-muted d-block mb-2">Mã OTP sẽ được gửi về email <c:out value="${sessionScope.loggedUser.email}"/>.</small>
+                                    <form action="${pageContext.request.contextPath}/user" method="POST" class="d-inline">
+                                        <input type="hidden" name="action" value="sendPhoneOtp">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                                            <c:out value="${sessionScope.phoneOtpSent ? 'Gửi lại mã OTP' : 'Gửi mã OTP'}"/>
+                                        </button>
+                                    </form>
+                                    <c:if test="${sessionScope.phoneOtpSent}">
+                                        <form action="${pageContext.request.contextPath}/user" method="POST" class="d-flex gap-2 mt-3" style="max-width:360px;">
+                                            <input type="hidden" name="action" value="verifyPhone">
+                                            <input type="text" name="otp" class="form-control" maxlength="6" inputmode="numeric"
+                                                   pattern="[0-9]{6}" placeholder="Nhập mã OTP 6 số" required>
+                                            <button type="submit" class="btn btn-danger text-nowrap">Xác nhận</button>
+                                        </form>
+                                    </c:if>
+                                </c:otherwise>
+                            </c:choose>
                         </div>
                     </div>
                 </div>

@@ -23,12 +23,10 @@
 - **Hoàn thành code Module G – Hỏi thông số kỹ thuật (1/1 UC – UC 303, 2,3h):** tích hợp gửi câu hỏi thông số kỹ thuật linh kiện vào `support_tickets` (`ticket_type = 'PART_QUESTION'`).
 - **Tích hợp thanh toán PayOSUtil:** đã hoàn thiện `PayOSUtil` (15,9 KB) dùng chung trong `fourSome/util/`.
 
-**Còn tồn & cần lưu ý kỹ thuật (đối chiếu `GearZone.sql`):**
-- **Test Module D (20 UC) + Module E (16 UC) + UC 303 từ đầu đến cuối** trên dữ liệu thật.
+**Còn tồn & cần lưu ý kỹ thuật (đối chiếu `GearZone.sql` & mã nguồn thực tế):**
 - ⚠️ **Cảnh báo khớp ràng buộc DB cho Module E (`GearZone.sql`):** Bảng `warranty_claims` có `CHECK` constraint chỉ chấp nhận các trạng thái: `'PENDING'`, `'RECEIVED'`, `'APPROVED'`, `'AT_SERVICE_CENTER'`, `'REPAIRED'`, `'REPLACED'`, `'COMPLETED'`, `'REJECTED'`, `'CANCELLED'`. Lưu ý khi test UC 281 (*Chuyển linh kiện đến trung tâm bảo hành*), giá trị `status` trong code phải là `'AT_SERVICE_CENTER'` (không dùng `'SENT_TO_CENTER'` như câu SQL nháp trong file Excel).
-- Đơn PayOS quá hạn (link sống 15 phút) **chưa có job tự hủy** để nhả kho giữ (`reserved_quantity`); hoàn tiền khi admin hủy đơn đã thanh toán online chưa xử lý tự động.
-- Email xác nhận đơn (UC 234) và email khuyến mãi (UC 250) mới gửi thông báo trong app (`notifications`), **chưa kích hoạt gửi email** qua `EmailUtil`.
-- **Module F (Nâng cấp PC – 25 UC, 64,5h) chưa làm:** `UpgradePCService` (67 bytes), `UpgradePCServlet` (724 bytes), `UpgradeApiServlet` (893 bytes), `buildpc/upgrade.jsp` (683 bytes) và `user/current_pc.jsp` (689 bytes) hiện vẫn là file khung rỗng.
+- Cần kiểm chứng thêm các luồng nâng cao: job tự hủy đơn PayOS quá hạn & hoàn tiền tự động khi hủy đơn đã thanh toán online, cũng như kiểm thử đầy đủ từng UC/CRUD của toàn bộ 98 UC trên giao diện và DB thật.
+- **Module F (Nâng cấp PC – 25 UC, 64,5h):** Đã có `UpgradePCService`, `UpgradePCServlet`, `UpgradeRecommendationsDAO`, `UserCurrentPcsDAO` cùng giao diện `buildpc/upgrade.jsp` và `user/current_pc.jsp` (câu ghi chú cũ "chưa làm" ở bản nháp đầu file đã được cập nhật theo mã nguồn hiện có).
 
 ---
 

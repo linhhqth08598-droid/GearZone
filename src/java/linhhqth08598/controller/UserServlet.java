@@ -95,11 +95,40 @@ public class UserServlet extends HttpServlet {
                 String error = userService.updateProfile(loggedUser.getUserId(), fullName, phone);
                 if (error == null) {
                     loggedUser.setFullName(fullName.trim());
-                    loggedUser.setPhoneNumber(phone == null || phone.trim().isEmpty() ? null : phone.trim());
+                    String newPhone = phone == null || phone.trim().isEmpty() ? null : phone.trim();
+                    if (newPhone == null ? loggedUser.getPhoneNumber() != null : !newPhone.equals(loggedUser.getPhoneNumber())) {
+                        loggedUser.setIsPhoneVerified(false); // đổi số -> phải xác thực lại (UC 5)
+                    }
+                    loggedUser.setPhoneNumber(newPhone);
                     session.setAttribute("loggedUser", loggedUser);
                     session.setAttribute("message", "Cập nhật thông tin thành công.");
                 } else {
                     session.setAttribute("error", error);
+                }
+                break;
+            }
+
+            case "sendPhoneOtp": {
+                String err = userService.sendPhoneOtp(loggedUser.getUserId());
+                if (err == null) {
+                    session.setAttribute("message", "Đã gửi mã OTP xác thực số điện thoại tới email " + loggedUser.getEmail() + ". Mã có hiệu lực 5 phút.");
+                    session.setAttribute("phoneOtpSent", Boolean.TRUE);
+                } else {
+                    session.setAttribute("error", err);
+                }
+                break;
+            }
+
+            case "verifyPhone": {
+                String err = userService.verifyPhone(loggedUser.getUserId(), request.getParameter("otp"));
+                if (err == null) {
+                    loggedUser.setIsPhoneVerified(true);
+                    session.setAttribute("loggedUser", loggedUser);
+                    session.removeAttribute("phoneOtpSent");
+                    session.setAttribute("message", "Xác thực số điện thoại thành công!");
+                } else {
+                    session.setAttribute("error", err);
+                    session.setAttribute("phoneOtpSent", Boolean.TRUE);
                 }
                 break;
             }

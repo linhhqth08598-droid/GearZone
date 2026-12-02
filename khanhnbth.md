@@ -106,6 +106,6 @@
 - Thêm `getStorageTargetSummary()` vào `minhtbth08199.model.RecommendationOption` (`SSD tối thiểu: <storageGb> GB` hoặc `SSD tối thiểu: Không ưu tiên`) và hiển thị trên `web/views/minhtbth08199/buildpc/recommend.jsp`.
 - Biên dịch sạch toàn bộ `266/266` file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` với SSD tối thiểu `1000` GB (`SSD_TARGET=SSD tối thiểu: 1000 GB`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
 
-### Cập nhật ngày 01/12/2026 – Bổ sung nhãn mục đích sử dụng trên thẻ phương án gợi ý của Minh (`minhtbth08199`)
-- Thêm `getPurposeSummaryText()` vào `minhtbth08199.model.RecommendationOption` (`Mục đích sử dụng: <purpose>`, mặc định `gaming`) và hiển thị trên `web/views/minhtbth08199/buildpc/recommend.jsp`.
-- Biên dịch sạch toàn bộ `266/266` file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web`, kiểm thử thực tế trên SQL Server `GearZone` ở mức `25.000.000 ₫` với mục đích `gaming` (`PURPOSE_TXT=Mục đích sử dụng: gaming`) và xác minh `/gearzone/build-pc` lẫn `/gearzone/recommend-pc` đều trả `HTTP 200`.
+### Cập nhật ngày 02/12/2026 – Đồng bộ UC 22 & UC 60–62 trên mã nguồn thực tế
+- Bổ sung form thêm dòng sản phẩm (`action=saveSeries`) và danh sách `seriesList` trên `/admin/catalog?type=brand` (`AdminCatalogServlet.java` + `catalog_brand.jsp`) cho UC 22.
+- Bổ sung kiểm tra tổng số khe M.2 cần dùng (`m2Count`, `hdd`) và cổng SATA (`sata_ports_count`, `sataCount`) trong `CompatibilityService.java` cho UC 60–62; biên dịch sạch `266/266` file `.java` (`JAVAC_EXIT=0`).

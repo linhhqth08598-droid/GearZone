@@ -10,16 +10,15 @@
 
 ---
 
-## 0. Kết quả rà soát & cập nhật (15/11/2026 – 25/11/2026)
+## 0. Kết quả rà soát & cập nhật (15/11/2026 – 02/12/2026)
 
-- **Biên dịch thử toàn bộ source:** chỉ lỗi ở `EmailUtil` do môi trường rà soát thiếu thư viện `jakarta.mail` (không phải lỗi code); `ReportExportServlet`/`AdminExportServlet` dùng `ExcelExportUtil` tạo OOXML trực tiếp trong bộ nhớ. Các file DAO/Service/Controller của `linhhqth08598` đã rà và cập nhật thêm ngày 25/11/2026.
-- **Tài khoản & Xác thực (UC 1–10) – ✅ Đã làm & test full (100% hoàn thành):** toàn bộ 10 usecase (đăng ký, đăng nhập, đăng xuất, xác thực email/SĐT, khôi phục/đổi mật khẩu, cập nhật thông tin cá nhân, cập nhật địa chỉ giao hàng với tên đường tùy chọn, và đổi/xóa ảnh đại diện) đã hoàn thiện và test thành công 100%.
-- **Module B – Wishlist, Lịch sử, Chia sẻ cấu hình, Báo giảm giá (UC 11–18) – ✅ Đã làm & test full (100% hoàn thành):** toàn bộ 8 usecase (lịch sử mua hàng, xem/thêm/xóa wishlist, lịch sử cấu hình PC, lưu/chia sẻ cấu hình qua `share_token` `/build-share` và đăng ký báo giảm giá + `PriceAlertJob`) đã hoàn thiện và test thành công 100%.
-- **Module G – Danh mục hệ thống & Quy tắc (UC 335–343) – ✅ Đã làm & test full (100% hoàn thành):** toàn bộ 9 usecase (thương hiệu, socket CPU, chipset/chuẩn RAM/chuẩn ổ cứng, quy tắc tương thích, ngưỡng công suất nguồn PSU, tiêu chí hiệu năng gaming và tiêu chí đề xuất theo ngân sách `budget_tier_rules`) đã hoàn thiện và test chạy thực tế 100%.
-- **Kiểm tra 24 câu SQL của `ReportService`** với schema `GearZone.sql`: tên bảng/cột đều hợp lệ. Vẫn cần chạy thật trên SQL Server để xem kết quả/số liệu.
-- **Contact:** bảng `contacts` đã có trong `GearZone.sql`, `ContactServlet` ghi được; file `ContactDAO.java` nằm ở package `khanhnb08894.dao`.
+- **Biên dịch thử toàn bộ source:** biên dịch thành công toàn bộ 266 file `.java` qua `compile_check.ps1` (`JAVAC_EXIT=0`).
+- **Tài khoản & Xác thực (UC 1–10):** đã có đầy đủ luồng đăng ký, đăng nhập, đăng xuất, xác thực email/SĐT (gửi mã OTP qua Gmail SMTP và cập nhật `is_phone_verified = 1` qua `UserService.sendPhoneOtp` / `verifyPhone` & `UsersDAO.markPhoneVerified`), khôi phục/đổi mật khẩu, cập nhật thông tin cá nhân, cập nhật địa chỉ giao hàng và đổi/xóa ảnh đại diện; cần kiểm thử đầy đủ từng case trên SQL Server + Tomcat.
+- **Module B – Wishlist, Lịch sử, Chia sẻ cấu hình, Báo giảm giá (UC 11–18):** đã có đầy đủ code cho lịch sử mua hàng, wishlist, lịch sử cấu hình PC, chia sẻ qua `share_token` và đăng ký báo giảm giá + `PriceAlertJob`; cần kiểm thử đầy đủ từng case trên giao diện và DB.
+- **Module C & E – Thông báo, Đổi trả, Hỗ trợ (UC 285, 288–295, 304–310):** đã có kiểm tra điều kiện trả (chủ đơn, đơn đã giao, trong 7 ngày, số lượng còn lại), lưu `processed_by`, nhận hàng hoàn + cộng kho/hàng lỗi + ghi `inventory_transactions` trong transaction, xử lý hoàn tiền (`REFUNDED`, số tiền, phương thức, mã GD, thời gian), hiển thị cho khách, lưu `priority`/`requirement_id`/`current_pc_id`, gán `assigned_staff_id` và kiểm tra quyền sở hữu khi nhắn tin ticket; cần kiểm thử đầy đủ trên SQL Server + Tomcat.
+- **Module G – Danh mục hệ thống & Quy tắc (UC 335–343):** đã có đầy đủ thương hiệu, danh mục, socket CPU, chipset/chuẩn RAM/chuẩn ổ cứng, quy tắc tương thích, ngưỡng công suất nguồn PSU, tiêu chí hiệu năng gaming và tiêu chí đề xuất theo ngân sách `budget_tier_rules`; cần kiểm thử đầy đủ từng case trên giao diện và DB.
+- **Kiểm tra 24 câu SQL của `ReportService`** với schema `GearZone.sql`: tên bảng/cột khớp schema; cần chạy/kiểm thử đầy đủ trên SQL Server.
 - **Phân trang:** đã áp dụng cho `admin/audit_logs.jsp`, `admin/reviews.jsp`, `admin/returns.jsp`, `admin/support.jsp`, `user/order_history.jsp`, `user/notifications.jsp` (dùng chung `components/pagination.jsp`).
-- **Sidebar người dùng:** đã bổ sung mục **So sánh linh kiện** (`/compare`) trên `web/views/components/sidebar.jsp` ngày 25/11/2026.
 
 ### Bổ sung lần 3 – làm hộ phần phụ thuộc người khác (15/11/2026)
 

@@ -17,11 +17,22 @@ public class SupportService {
     private final SupportTicketMessagesDAO messagesDAO = new SupportTicketMessagesDAO();
 
     public String createTicket(int userId, String type, String subject, String content) {
+        return createTicket(userId, type, subject, content, "NORMAL", null, null, null, null, null);
+    }
+
+    public String createTicket(int userId, String type, String subject, String content,
+                               String priority, Integer requirementId, Integer currentPcId,
+                               Integer orderId, Integer buildId, Integer partId) {
         if (subject == null || subject.trim().isEmpty()) {
             return "Vui lòng nhập tiêu đề!";
         }
         if (content == null || content.trim().isEmpty()) {
             return "Vui lòng nhập nội dung!";
+        }
+
+        String cleanPriority = (priority == null) ? "NORMAL" : priority.trim().toUpperCase();
+        if (!"LOW".equals(cleanPriority) && !"NORMAL".equals(cleanPriority) && !"HIGH".equals(cleanPriority)) {
+            cleanPriority = "NORMAL";
         }
 
         SupportTickets ticket = new SupportTickets();
@@ -31,6 +42,12 @@ public class SupportService {
         ticket.setTicketType(type);
         ticket.setSubject(subject.trim());
         ticket.setContent(content.trim());
+        ticket.setPriority(cleanPriority);
+        ticket.setRequirementId(requirementId);
+        ticket.setCurrentPcId(currentPcId);
+        ticket.setOrderId(orderId);
+        ticket.setBuildId(buildId);
+        ticket.setPartId(partId);
 
         if (dao.insertTicket(ticket)) {
             return null;
@@ -74,24 +91,50 @@ public class SupportService {
         if (message == null || message.trim().isEmpty()) {
             return "Vui lòng nhập nội dung tin nhắn!";
         }
+        SupportTickets ticket = dao.findById(ticketId);
+        if (ticket == null) {
+            return "Ticket không tồn tại!";
+        }
+        if (!isAdmin && ticket.getUserId() != null && ticket.getUserId() != senderId) {
+            return "Bạn không có quyền gửi tin nhắn vào ticket này!";
+        }
         if (!messagesDAO.insertMessage(ticketId, senderId, message.trim(), attachmentUrl)) {
             return "Không thể gửi tin nhắn hỗ trợ!";
         }
         if (isAdmin) {
-            dao.updateTicketStatus(ticketId, "IN_PROGRESS");
+            Integer assignee = ticket.getAssignedStaffId() != null ? ticket.getAssignedStaffId() : senderId;
+            dao.updateTicketProcessing(ticketId, "IN_PROGRESS", assignee, true);
         }
         return null;
     }
 
     public String processTicket(int ticketId, String status, Users adminUser) {
-        if (!"IN_PROGRESS".equals(status) && !"RESOLVED".equals(status) && !"CLOSED".equals(status)) {
+        return processTicket(ticketId, status, null, false, adminUser);
+    }
+
+    public String processTicket(int ticketId, String status, Integer assignedStaffId, boolean updateAssignee, Users adminUser) {
+        if (adminUser == null) {
+            return "Bạn chưa đăng nhập!";
+        }
+        if (!"OPEN".equals(status) && !"IN_PROGRESS".equals(status) && !"RESOLVED".equals(status) && !"CLOSED".equals(status)) {
             return "Trạng thái không hợp lệ!";
         }
 
-        if (dao.updateTicketStatus(ticketId, status)) {
+        Integer effectiveStaffId = assignedStaffId;
+        boolean effectiveUpdateAssignee = updateAssignee;
+        if (!effectiveUpdateAssignee && ("IN_PROGRESS".equals(status) || "RESOLVED".equals(status))) {
+            SupportTickets existing = dao.findById(ticketId);
+            if (existing != null && existing.getAssignedStaffId() == null) {
+                effectiveStaffId = adminUser.getUserId();
+                effectiveUpdateAssignee = true;
+            }
+        }
+
+        if (dao.updateTicketProcessing(ticketId, status, effectiveStaffId, effectiveUpdateAssignee)) {
             AuditLogService auditLogService = new AuditLogService();
             auditLogService.logAction(adminUser.getUserId(), "UPDATE_TICKET_STATUS", "support_tickets", ticketId,
-                "Admin " + adminUser.getEmail() + " đã chuyển trạng thái ticket thành: " + status);
+                "Admin " + adminUser.getEmail() + " đã chuyển trạng thái ticket thành: " + status
+                + (effectiveUpdateAssignee ? (", nhân viên tiếp nhận #" + (effectiveStaffId != null ? effectiveStaffId : "bỏ gán")) : ""));
             return null;
         }
         return "Lỗi cập nhật trạng thái!";

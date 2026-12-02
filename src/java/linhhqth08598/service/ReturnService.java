@@ -5,22 +5,31 @@ import fourSome.model.Users;
 import linhhqth08598.dao.ProductReturnsDAO;
 import java.util.List;
 
+/** Nghiệp vụ đổi trả / hoàn tiền (UC 288 - 295). */
 public class ReturnService {
-    private ProductReturnsDAO dao = new ProductReturnsDAO();
 
-    public String createReturnRequest(int orderId, int partId, int quantity, String reason) {
+    private final ProductReturnsDAO dao = new ProductReturnsDAO();
+    private final NotificationService notifications = new NotificationService();
+
+    /** UC 288 + UC 289: khách gửi yêu cầu, hệ thống kiểm tra điều kiện trước khi ghi nhận. */
+    public String createReturnRequest(int userId, int orderId, int partId, int quantity, String reason, String serial) {
         if (quantity <= 0) {
             return "Số lượng trả lại phải lớn hơn 0!";
         }
         if (reason == null || reason.trim().isEmpty()) {
             return "Vui lòng nhập lý do đổi trả!";
         }
+        String eligibility = dao.checkEligibility(userId, orderId, partId, quantity);
+        if (eligibility != null) {
+            return eligibility;
+        }
 
         ProductReturns request = new ProductReturns();
         request.setOrderId(orderId);
         request.setPartId(partId);
         request.setQuantity(quantity);
-        request.setReason(reason);
+        request.setReason(reason.trim());
+        request.setSerialNumber(serial);
 
         if (dao.insertReturnRequest(request)) {
             return null;
@@ -28,31 +37,84 @@ public class ReturnService {
         return "Lỗi hệ thống khi gửi yêu cầu!";
     }
 
+    /** UC 289 dùng riêng (kiểm tra trước khi hiển thị form). */
+    public String checkEligibility(int userId, int orderId, int partId, int quantity) {
+        return dao.checkEligibility(userId, orderId, partId, quantity);
+    }
+
     public List<ProductReturns> getUserReturns(int userId) {
         return dao.getByUserId(userId);
     }
-    
-        // Admin lấy danh sách
+
     public List<ProductReturns> getAllReturnsForAdmin() {
         return dao.getAllReturnsForAdmin();
     }
 
-    // Admin duyệt / từ chối
+    /** UC 290 / 291: duyệt hoặc từ chối. */
     public String processReturnRequest(int returnId, String status, String rejectionReason, Users adminUser) {
+        if (adminUser == null) return "Bạn chưa đăng nhập!";
         if (!"APPROVED".equals(status) && !"REJECTED".equals(status)) {
             return "Trạng thái không hợp lệ!";
         }
         if ("REJECTED".equals(status) && (rejectionReason == null || rejectionReason.trim().isEmpty())) {
             return "Vui lòng nhập lý do từ chối!";
         }
-
-        if (dao.updateReturnStatus(returnId, status, rejectionReason)) {
-            // Ghi Audit Log (Gọi AuditLogService của bạn)
-            AuditLogService auditLogService = new AuditLogService();
-            auditLogService.logAction(adminUser.getUserId(), "UPDATE_RETURN_STATUS", "product_returns", returnId, 
-                "Admin " + adminUser.getEmail() + " đã chuyển trạng thái yêu cầu đổi trả thành: " + status);
+        if (dao.updateReturnStatus(returnId, status, rejectionReason == null ? null : rejectionReason.trim(), adminUser.getUserId())) {
+            audit(adminUser, "UPDATE_RETURN_STATUS", returnId, "chuyển trạng thái yêu cầu đổi trả #" + returnId + " thành: " + status);
+            notifyCustomer(returnId, "APPROVED".equals(status)
+                    ? "Yêu cầu đổi trả #" + returnId + " đã được duyệt. Vui lòng gửi hàng về cửa hàng."
+                    : "Yêu cầu đổi trả #" + returnId + " bị từ chối: " + rejectionReason);
             return null;
         }
-        return "Lỗi cập nhật trạng thái!";
+        return "Không thể cập nhật: yêu cầu không còn ở trạng thái chờ duyệt!";
+    }
+
+    /** UC 292 + UC 293: tiếp nhận hàng hoàn trả, ghi tình trạng, nhập lại kho nếu còn dùng được. */
+    public String receiveReturnedItem(int returnId, String condition, boolean restock, Users adminUser) {
+        if (adminUser == null) return "Bạn chưa đăng nhập!";
+        if (condition == null || condition.trim().isEmpty()) {
+            return "Vui lòng ghi nhận tình trạng linh kiện hoàn trả!";
+        }
+        String err = dao.receiveReturn(returnId, condition.trim(), restock, adminUser.getUserId());
+        if (err == null) {
+            audit(adminUser, "RECEIVE_RETURN", returnId, "nhận hàng hoàn #" + returnId
+                    + (restock ? " (nhập lại kho)" : " (hàng lỗi)") + ": " + condition.trim());
+            notifyCustomer(returnId, "Cửa hàng đã nhận lại hàng của yêu cầu đổi trả #" + returnId + ". Đang xử lý hoàn tiền.");
+        }
+        return err;
+    }
+
+    /** UC 294: ghi nhận hoàn tiền. */
+    public String processRefund(int returnId, double amount, String method, String txCode, Users adminUser) {
+        if (adminUser == null) return "Bạn chưa đăng nhập!";
+        if (!"CASH".equals(method) && !"BANK_TRANSFER".equals(method) && !"ORIGINAL_PAYMENT".equals(method)) {
+            return "Phương thức hoàn tiền không hợp lệ!";
+        }
+        if (amount <= 0) return "Số tiền hoàn phải lớn hơn 0!";
+        double max = dao.maxRefundAmount(returnId);
+        if (max > 0 && amount > max + 0.5) {
+            return "Số tiền hoàn vượt quá giá trị hàng trả (tối đa " + String.format("%,.0f", max) + " ₫)!";
+        }
+        if (!"CASH".equals(method) && (txCode == null || txCode.trim().isEmpty())) {
+            return "Vui lòng nhập mã giao dịch hoàn tiền!";
+        }
+        if (!dao.refund(returnId, amount, method, txCode, adminUser.getUserId())) {
+            return "Chỉ hoàn tiền cho yêu cầu đã nhận lại hàng!";
+        }
+        audit(adminUser, "REFUND_RETURN", returnId, "hoàn tiền " + String.format("%,.0f", amount) + " ₫ cho yêu cầu #" + returnId);
+        notifyCustomer(returnId, "Yêu cầu đổi trả #" + returnId + " đã được hoàn tiền " + String.format("%,.0f", amount) + " ₫.");
+        return null;
+    }
+
+    private void audit(Users admin, String action, int returnId, String text) {
+        new AuditLogService().logAction(admin.getUserId(), action, "product_returns", returnId,
+                "Admin " + admin.getEmail() + " đã " + text);
+    }
+
+    private void notifyCustomer(int returnId, String message) {
+        int uid = dao.findOwnerUserId(returnId);
+        if (uid > 0) {
+            notifications.send(uid, "ORDER", "Đổi trả #" + returnId, message, "RETURN", returnId);
+        }
     }
 }

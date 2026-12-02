@@ -104,6 +104,54 @@
     </div>
 </div>
 
+<!-- UC 22: Thêm dòng sản phẩm (product_series) theo thương hiệu -->
+<div class="card shadow-sm border-0 rounded-4 mt-4">
+    <div class="card-body p-4">
+        <h5 class="fw-bold mb-3"><i class="fas fa-layer-group text-primary me-2"></i>Dòng sản phẩm (Product Series)</h5>
+        <form action="${pageContext.request.contextPath}/admin/catalog" method="POST" class="row g-3 align-items-end mb-4">
+            <input type="hidden" name="action" value="saveSeries">
+            <div class="col-md-5">
+                <label class="form-label fw-semibold">Thương hiệu</label>
+                <select name="brandId" class="form-select" required>
+                    <option value="">-- Chọn thương hiệu --</option>
+                    <c:forEach var="b" items="${brands}">
+                        <option value="${b.brandId}"><c:out value="${b.brandName}"/></option>
+                    </c:forEach>
+                </select>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label fw-semibold">Tên dòng sản phẩm</label>
+                <input type="text" name="seriesName" class="form-control" maxlength="100" required placeholder="VD: ROG Strix, TUF Gaming, ProArt...">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100"><i class="fas fa-plus me-1"></i> Thêm</button>
+            </div>
+        </form>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Brand ID</th>
+                        <th>Tên dòng sản phẩm</th>
+                        <th>Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <c:forEach var="s" items="${seriesList}">
+                        <tr>
+                            <td>#${s.seriesId}</td>
+                            <td>#${s.brandId}</td>
+                            <td class="fw-semibold"><c:out value="${s.seriesName}"/></td>
+                            <td><span class="badge bg-success"><c:out value="${s.status}"/></span></td>
+                        </tr>
+                    </c:forEach>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
 <!-- Modal Thêm mới Brand -->
 <div class="modal fade" id="addBrandModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
