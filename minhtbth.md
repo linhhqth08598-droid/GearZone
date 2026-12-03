@@ -421,3 +421,27 @@ Các mục "Còn thiếu" và "Chưa có" ở phần 1 và 3 là trạng thái c
 - Kiểm thử bổ sung qua guest Build PC: Mainboard 4 khe M.2 + 5 SSD NVMe trả compatible=false với cảnh báo vượt khe; đã gửi yêu cầu xóa mềm cấu hình test.
 - Guest preset E2E: đọc form cấu hình mẫu (preset ID 179), POST sao chép thành build riêng, trang /build-pc trả HTTP 200, API state có 7 linh kiện, compatible=true và inventoryReady=true; đã gửi yêu cầu xóa mềm build test.
 - Guest compare E2E: tạo hai cấu hình nháp trong cùng guest session, gọi /user/compare-builds?id=...&id=..., nhận HTTP 200 và bảng so sánh; đã gửi yêu cầu xóa mềm cả hai build thử.
+
+
+### Cập nhật ngày 04/12/2026 – Đối chiếu checklist cũ và kiểm thử HTTP end-to-end
+Các checkbox chưa hoàn thành ở phần lộ trình đầu file là trạng thái bản kế hoạch ban đầu; đối chiếu với các lần cập nhật 03/12 và code hiện tại:
+- Kiểm tra Case/Mainboard/VGA, chiều dài VGA, chiều cao tản nhiệt và socket cooler đã được tích hợp trong `CompatibilityService` dùng chung của Khánh; kiểm tra số lượng ổ M.2/SATA cũng đã có test runtime ở nhật ký 03/12. Không nhân đôi engine tương thích trong package Minh.
+- Wizard gợi ý 3 bước đã có đủ mục đích/ngân sách, chọn tối đa 5 game, độ phân giải/FPS/RAM/SSD, mức đồ họa, phong cách, ưu tiên CPU/GPU/chi phí và RGB.
+- UC 179 ngân sách nâng cấp đã dùng chung trường `upgradeBudget` / `historyUpgradeBudget` trong luồng Nâng cấp PC của Dũng; không tạo trường trùng.
+- Đề xuất dễ nâng cấp đã có `recommendUpgradable` và nhóm preset `UPGRADABLE`; dữ liệu benchmark game được dùng trong gợi ý/so sánh. Không khẳng định mọi cấu hình đều có FPS benchmark thực nghiệm nếu DB không có dữ liệu game tương ứng.
+- Debounce tìm linh kiện 300 ms và request-sequence guard đã có trong `custom.jsp` (nhật ký 03/12).
+
+**Kiểm thử HTTP session thực tế ngày 04/12/2026 trên Tomcat:**
+- Tạo build khách, thêm CPU #7 và Mainboard #12, mở build, gọi API tính chi phí (AT_STORE: 4.733.750 ₫), xuất CSV (HTTP 200, 317 bytes) và XLSX (HTTP 200, 2.462 bytes), lưu cấu hình và xóa cấu hình (POST đều redirect HTTP 302).
+- Lọc preset `UPGRADABLE` (HTTP 200), sao chép preset #185 thành build #244, mở build (HTTP 200) và xóa bản sao.
+- Kiểm tra khách thêm build vào giỏ được chuyển đến `/auth?action=login` (HTTP 302), đúng yêu cầu xác thực trước khi tạo giỏ hàng tài khoản.
+- Tạo/lưu hai build khách #246 và #247; `/user/saved-builds` trả HTTP 200 và `/user/compare-builds?id=246&id=247` trả HTTP 200, có bảng so sánh. Đã gửi yêu cầu xóa mềm hai build test.
+- Biên dịch 271 file Java thành công (`JAVAC_EXIT=0`); đã yêu cầu Tomcat reload context `/gearzone` và xác minh các route `/build-pc`, `/build-presets`, `/user/saved-builds` trả HTTP 200.
+
+**Còn cần nghiệm thu thủ công:** toàn bộ ma trận 73 UC trên giao diện trình duyệt với phiên người dùng/Admin thực, đặc biệt các thao tác admin và các nhánh nghiệp vụ cần xác nhận dữ liệu trước/sau. Các bài test HTTP/API trên đây không thay thế việc demo thao tác giao diện. Không tạo branch, không stage và không commit; giữ nguyên branch `main` cùng các thay đổi chung của nhóm.
+
+
+### Cập nhật ngày 04/12/2026 – Hoàn thiện biểu đồ phân bổ ngân sách UC 157
+- Bổ sung `RecommendationOption.getBudgetAllocationPercentages()`: cộng giá linh kiện theo 11 nhóm (CPU, Mainboard, RAM, VGA, SSD, HDD, PSU, Case, Cooler, Monitor, Peripheral), dùng giá khuyến mãi nếu có và tính tỷ lệ trên tổng giá cấu hình; bỏ qua giá âm/linh kiện null.
+- Hiển thị thanh tỷ trọng theo từng nhóm ngay trên thẻ mỗi phương án tại `recommend.jsp`, kèm nhãn phần trăm và thuộc tính ARIA cho khả năng tiếp cận. Đây là phân bổ theo giá các món trong phương án, không phải tỷ lệ theo ngân sách mục tiêu.
+- Biên dịch lại 271 file Java: `JAVAC_EXIT=0`; `git diff --check` thành công. Chưa nghiệm thu hiển thị thực tế trên trình duyệt; cần mở `/recommend-pc`, tạo gợi ý và đối chiếu tổng tỷ trọng/nhãn với danh sách linh kiện từng thẻ.

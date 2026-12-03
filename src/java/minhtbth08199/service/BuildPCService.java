@@ -100,7 +100,7 @@ public class BuildPCService {
             con.setAutoCommit(false);
             try {
                 builds.updateTotal(con, buildId);
-                boolean ok = builds.markSaved(buildId, userId, buildName);
+                boolean ok = builds.markSaved(con, buildId, userId, buildName);
                 if (!ok) {
                     con.rollback();
                     return false;

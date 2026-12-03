@@ -197,62 +197,9 @@ public class AdminProductServlet extends HttpServlet {
                         session.setAttribute("error", errMsg.toString());
                     }
 
-                    if (categoryId == 1) {
-                        String socketStr = request.getParameter("socketId");
-                        if (socketStr != null && !socketStr.trim().isEmpty()) {
-                            cpuDAO.insert(partId, Integer.parseInt(socketStr), Integer.parseInt(request.getParameter("cores")),
-                                    Integer.parseInt(request.getParameter("threads")), Double.parseDouble(request.getParameter("baseClock")),
-                                    Double.parseDouble(request.getParameter("boostClock")), Integer.parseInt(request.getParameter("tdp")));
-                        }
-                    } else if (categoryId == 2) {
-                        String socketStr = request.getParameter("socketId");
-                        if (socketStr != null && !socketStr.trim().isEmpty()) {
-                            mbDAO.insert(partId, Integer.parseInt(socketStr), request.getParameter("chipset"),
-                                    request.getParameter("ramStandard"), Integer.parseInt(request.getParameter("ramSlots")));
-                        }
-                    } else if (categoryId == 3) {
-                        String ddrType = request.getParameter("ddrType");
-                        if (ddrType != null && !ddrType.trim().isEmpty()) {
-                            ramDAO.insert(partId, ddrType, Integer.parseInt(request.getParameter("capacityGb")), Integer.parseInt(request.getParameter("busSpeedMhz")));
-                        }
-                    } else if (categoryId == 4) {
-                        String gpuChipset = request.getParameter("gpuChipset");
-                        if (gpuChipset != null && !gpuChipset.trim().isEmpty()) {
-                            vgaDAO.insert(partId, gpuChipset, Integer.parseInt(request.getParameter("vramCapacityGb")), Integer.parseInt(request.getParameter("recommendedPsuWatts")));
-                        }
-                    } else if (categoryId == 5) {
-                        String storageType = request.getParameter("storageType");
-                        if (storageType != null && !storageType.trim().isEmpty()) {
-                            storageDAO.insert(partId, storageType, Integer.parseInt(request.getParameter("capacityGb")));
-                        }
-                    } else if (categoryId == 6) {
-                        String wattageStr = request.getParameter("wattage");
-                        if (wattageStr != null && !wattageStr.trim().isEmpty()) {
-                            psuDAO.insert(partId, Integer.parseInt(wattageStr), request.getParameter("efficiencyRating"), request.getParameter("modularType"));
-                        }
-                    } else if (categoryId == 7) {
-                        String caseFormFactor = request.getParameter("caseFormFactor");
-                        if (caseFormFactor != null && !caseFormFactor.trim().isEmpty()) {
-                            caseDAO.insert(partId, caseFormFactor);
-                        }
-                    } else if (categoryId == 8) {
-                        String coolerType = request.getParameter("coolerType");
-                        if (coolerType != null && !coolerType.trim().isEmpty()) {
-                            coolerDAO.insert(partId, coolerType, Integer.parseInt(request.getParameter("maxTdp")));
-                        }
-                    } else if (categoryId == 9) {
-                        String screenSize = request.getParameter("screenSize");
-                        if (screenSize != null && !screenSize.trim().isEmpty()) {
-                            monitorDAO.insert(partId, screenSize, request.getParameter("resolution"), Integer.parseInt(request.getParameter("refreshRate")), request.getParameter("panelType"));
-                        }
-                    } else if (categoryId == 10) {
-                        String gearType = request.getParameter("gearType");
-                        if (gearType != null && !gearType.trim().isEmpty()) {
-                            peripheralDAO.insert(partId, gearType, request.getParameter("connectivity"), request.getParameter("switchOrDpi"));
-                        }
-                    }
+                    // Dùng chung bộ đồng bộ spec theo đúng ID danh mục trong DB (1..11).
+                    syncSpecByCategory(request, partId, categoryId, false);
                 }
-
                 session.setAttribute("message", "Thêm linh kiện thành công!");
                 if ("saveAndContinue".equals(action)) {
                     response.sendRedirect(request.getContextPath() + "/admin/product-form");
@@ -380,10 +327,10 @@ public class AdminProductServlet extends HttpServlet {
                     int tdp = parseOrDefault(request.getParameter("tdp"), 65);
                     if (isUpdate) {
                         if (!cpuDAO.update(partId, socketId, cores, threads, baseClock, boostClock, tdp)) {
-                            cpuDAO.insert(partId, socketId, cores, threads, baseClock, boostClock, tdp);
+                            requireSpecWrite(cpuDAO.insert(partId, socketId, cores, threads, baseClock, boostClock, tdp), "CPU", partId);
                         }
                     } else {
-                        cpuDAO.insert(partId, socketId, cores, threads, baseClock, boostClock, tdp);
+                        requireSpecWrite(cpuDAO.insert(partId, socketId, cores, threads, baseClock, boostClock, tdp), "CPU", partId);
                     }
                 }
             } else if (categoryId == 2) {
@@ -405,12 +352,12 @@ public class AdminProductServlet extends HttpServlet {
                     if (isUpdate) {
                         if (!mbDAO.updateFull(partId, socketId, chipset.trim(), formFactor, ramStd, ramSlots,
                                 maxRamSpeed, maxRamCap, m2Slots, supportsNvme, pcieGen, sataPorts, cpuPowerConn, supCpuGens)) {
-                            mbDAO.insertFull(partId, socketId, chipset.trim(), formFactor, ramStd, ramSlots,
-                                    maxRamSpeed, maxRamCap, m2Slots, supportsNvme, pcieGen, sataPorts, cpuPowerConn, supCpuGens);
+                            requireSpecWrite(mbDAO.insertFull(partId, socketId, chipset.trim(), formFactor, ramStd, ramSlots,
+                                    maxRamSpeed, maxRamCap, m2Slots, supportsNvme, pcieGen, sataPorts, cpuPowerConn, supCpuGens), "Mainboard", partId);
                         }
                     } else {
-                        mbDAO.insertFull(partId, socketId, chipset.trim(), formFactor, ramStd, ramSlots,
-                                maxRamSpeed, maxRamCap, m2Slots, supportsNvme, pcieGen, sataPorts, cpuPowerConn, supCpuGens);
+                        requireSpecWrite(mbDAO.insertFull(partId, socketId, chipset.trim(), formFactor, ramStd, ramSlots,
+                                maxRamSpeed, maxRamCap, m2Slots, supportsNvme, pcieGen, sataPorts, cpuPowerConn, supCpuGens), "Mainboard", partId);
                     }
                 }
             } else if (categoryId == 3) {
@@ -423,10 +370,10 @@ public class AdminProductServlet extends HttpServlet {
                     String cas = request.getParameter("casLatency");
                     if (isUpdate) {
                         if (!ramDAO.update(partId, ddrType.trim(), cap, bus, modCount, cas)) {
-                            ramDAO.insert(partId, ddrType.trim(), cap, bus, modCount, cas);
+                            requireSpecWrite(ramDAO.insert(partId, ddrType.trim(), cap, bus, modCount, cas), "RAM", partId);
                         }
                     } else {
-                        ramDAO.insert(partId, ddrType.trim(), cap, bus, modCount, cas);
+                        requireSpecWrite(ramDAO.insert(partId, ddrType.trim(), cap, bus, modCount, cas), "RAM", partId);
                     }
                 }
             } else if (categoryId == 4) {
@@ -444,14 +391,15 @@ public class AdminProductServlet extends HttpServlet {
                     int dp = parseOrDefault(request.getParameter("displayportPorts"), 3);
                     if (isUpdate) {
                         if (!vgaDAO.updateFull(partId, gpuChipset.trim(), vram, vramType, recPsu, tgp, powerConn, lengthMm, pcieIf, hdmi, dp)) {
-                            vgaDAO.insertFull(partId, gpuChipset.trim(), vram, vramType, recPsu, tgp, powerConn, lengthMm, pcieIf, hdmi, dp);
+                            requireSpecWrite(vgaDAO.insertFull(partId, gpuChipset.trim(), vram, vramType, recPsu, tgp, powerConn, lengthMm, pcieIf, hdmi, dp), "VGA", partId);
                         }
                     } else {
-                        vgaDAO.insertFull(partId, gpuChipset.trim(), vram, vramType, recPsu, tgp, powerConn, lengthMm, pcieIf, hdmi, dp);
+                        requireSpecWrite(vgaDAO.insertFull(partId, gpuChipset.trim(), vram, vramType, recPsu, tgp, powerConn, lengthMm, pcieIf, hdmi, dp), "VGA", partId);
                     }
                 }
-            } else if (categoryId == 5) {
+            } else if (categoryId == 5 || categoryId == 6) {
                 String storageType = request.getParameter("storageType");
+                if (storageType == null || storageType.trim().isEmpty()) storageType = categoryId == 6 ? "HDD" : "SSD";
                 String capStr = request.getParameter("capacityGb");
                 if (storageType != null && !storageType.trim().isEmpty() && capStr != null && !capStr.trim().isEmpty()) {
                     int cap = Integer.parseInt(capStr.trim());
@@ -461,13 +409,13 @@ public class AdminProductServlet extends HttpServlet {
                     Integer writeSp = parseNullableInt(request.getParameter("writeSpeedMbps"));
                     if (isUpdate) {
                         if (!storageDAO.update(partId, storageType.trim(), formFactor, iface, cap, readSp, writeSp)) {
-                            storageDAO.insert(partId, storageType.trim(), formFactor, iface, cap, readSp, writeSp);
+                            requireSpecWrite(storageDAO.insert(partId, storageType.trim(), formFactor, iface, cap, readSp, writeSp), "SSD/HDD", partId);
                         }
                     } else {
-                        storageDAO.insert(partId, storageType.trim(), formFactor, iface, cap, readSp, writeSp);
+                        requireSpecWrite(storageDAO.insert(partId, storageType.trim(), formFactor, iface, cap, readSp, writeSp), "SSD/HDD", partId);
                     }
                 }
-            } else if (categoryId == 6) {
+            } else if (categoryId == 7) {
                 String wattStr = request.getParameter("wattage");
                 if (wattStr != null && !wattStr.trim().isEmpty()) {
                     int watt = Integer.parseInt(wattStr.trim());
@@ -479,13 +427,13 @@ public class AdminProductServlet extends HttpServlet {
                     String ff = request.getParameter("formFactor");
                     if (isUpdate) {
                         if (!psuDAO.update(partId, watt, eff, modType, pcieCnt, has12v, epsCnt, ff)) {
-                            psuDAO.insert(partId, watt, eff, modType, pcieCnt, has12v, epsCnt, ff);
+                            requireSpecWrite(psuDAO.insert(partId, watt, eff, modType, pcieCnt, has12v, epsCnt, ff), "PSU", partId);
                         }
                     } else {
-                        psuDAO.insert(partId, watt, eff, modType, pcieCnt, has12v, epsCnt, ff);
+                        requireSpecWrite(psuDAO.insert(partId, watt, eff, modType, pcieCnt, has12v, epsCnt, ff), "PSU", partId);
                     }
                 }
-            } else if (categoryId == 7) {
+            } else if (categoryId == 8) {
                 String caseFormFactor = request.getParameter("caseFormFactor");
                 if (caseFormFactor != null && !caseFormFactor.trim().isEmpty()) {
                     int maxVga = parseOrDefault(request.getParameter("maxVgaLengthMm"), 320);
@@ -493,13 +441,13 @@ public class AdminProductServlet extends HttpServlet {
                     String fanInfo = request.getParameter("fanSupportInfo");
                     if (isUpdate) {
                         if (!caseDAO.update(partId, caseFormFactor.trim(), maxVga, maxCooler, fanInfo)) {
-                            caseDAO.insert(partId, caseFormFactor.trim(), maxVga, maxCooler, fanInfo);
+                            requireSpecWrite(caseDAO.insert(partId, caseFormFactor.trim(), maxVga, maxCooler, fanInfo), "Case", partId);
                         }
                     } else {
-                        caseDAO.insert(partId, caseFormFactor.trim(), maxVga, maxCooler, fanInfo);
+                        requireSpecWrite(caseDAO.insert(partId, caseFormFactor.trim(), maxVga, maxCooler, fanInfo), "Case", partId);
                     }
                 }
-            } else if (categoryId == 8) {
+            } else if (categoryId == 9) {
                 String coolerType = request.getParameter("coolerType");
                 if (coolerType != null && !coolerType.trim().isEmpty()) {
                     int maxTdp = parseOrDefault(request.getParameter("maxTdp"), 180);
@@ -508,13 +456,13 @@ public class AdminProductServlet extends HttpServlet {
                     String sockets = request.getParameter("supportedSockets");
                     if (isUpdate) {
                         if (!coolerDAO.update(partId, coolerType.trim(), heightMm, radSize, sockets, maxTdp)) {
-                            coolerDAO.insert(partId, coolerType.trim(), heightMm, radSize, sockets, maxTdp);
+                            requireSpecWrite(coolerDAO.insert(partId, coolerType.trim(), heightMm, radSize, sockets, maxTdp), "Cooler", partId);
                         }
                     } else {
-                        coolerDAO.insert(partId, coolerType.trim(), heightMm, radSize, sockets, maxTdp);
+                        requireSpecWrite(coolerDAO.insert(partId, coolerType.trim(), heightMm, radSize, sockets, maxTdp), "Cooler", partId);
                     }
                 }
-            } else if (categoryId == 9) {
+            } else if (categoryId == 10) {
                 String screenSize = request.getParameter("screenSize");
                 if (screenSize != null && !screenSize.trim().isEmpty()) {
                     String res = request.getParameter("resolution");
@@ -528,13 +476,13 @@ public class AdminProductServlet extends HttpServlet {
                     String dpVer = request.getParameter("displayportVersion");
                     if (isUpdate) {
                         if (!monitorDAO.updateFull(partId, screenSize.trim(), res, hz, panel, respMs, sync, hdmi, dp, hdmiVer, dpVer)) {
-                            monitorDAO.insertFull(partId, screenSize.trim(), res, hz, panel, respMs, sync, hdmi, dp, hdmiVer, dpVer);
+                            requireSpecWrite(monitorDAO.insertFull(partId, screenSize.trim(), res, hz, panel, respMs, sync, hdmi, dp, hdmiVer, dpVer), "Monitor", partId);
                         }
                     } else {
-                        monitorDAO.insertFull(partId, screenSize.trim(), res, hz, panel, respMs, sync, hdmi, dp, hdmiVer, dpVer);
+                        requireSpecWrite(monitorDAO.insertFull(partId, screenSize.trim(), res, hz, panel, respMs, sync, hdmi, dp, hdmiVer, dpVer), "Monitor", partId);
                     }
                 }
-            } else if (categoryId == 10) {
+            } else if (categoryId == 11) {
                 String gearType = request.getParameter("gearType");
                 if (gearType != null && !gearType.trim().isEmpty()) {
                     String conn = request.getParameter("connectivity");
@@ -545,18 +493,23 @@ public class AdminProductServlet extends HttpServlet {
                     Integer weightG = parseNullableInt(request.getParameter("weightG"));
                     if (isUpdate) {
                         if (!peripheralDAO.updateFull(partId, gearType.trim(), conn, swOrDpi, layout, dpiMax, pollingHz, weightG)) {
-                            peripheralDAO.insertFull(partId, gearType.trim(), conn, swOrDpi, layout, dpiMax, pollingHz, weightG);
+                            requireSpecWrite(peripheralDAO.insertFull(partId, gearType.trim(), conn, swOrDpi, layout, dpiMax, pollingHz, weightG), "Peripheral", partId);
                         }
                     } else {
-                        peripheralDAO.insertFull(partId, gearType.trim(), conn, swOrDpi, layout, dpiMax, pollingHz, weightG);
+                        requireSpecWrite(peripheralDAO.insertFull(partId, gearType.trim(), conn, swOrDpi, layout, dpiMax, pollingHz, weightG), "Peripheral", partId);
                     }
                 }
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            throw new IllegalStateException("Không thể lưu thông số kỹ thuật cho linh kiện #" + partId + ": " + e.getMessage(), e);
         }
     }
 
+    private void requireSpecWrite(boolean saved, String component, int partId) {
+        if (!saved) {
+            throw new IllegalStateException("Không lưu được thông số " + component + " cho linh kiện #" + partId + ".");
+        }
+    }
     private int parseOrDefault(String raw, int defVal) {
         if (raw == null || raw.trim().isEmpty()) return defVal;
         try {

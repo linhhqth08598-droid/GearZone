@@ -351,6 +351,39 @@ public class RecommendationOption {
         if (storageGb <= 0) return "SSD tối thiểu: Không ưu tiên";
         return "SSD tối thiểu: " + storageGb + " GB";
     }
+    /** Tỷ trọng giá theo nhóm linh kiện, dùng cho biểu đồ phân bổ ngân sách UC 157. */
+    public java.util.Map<String, Integer> getBudgetAllocationPercentages() {
+        java.util.Map<String, Double> totals = new java.util.LinkedHashMap<>();
+        if (parts != null) {
+            for (Parts p : parts) {
+                if (p == null) continue;
+                String category = switch (p.getCategoryId() != null ? p.getCategoryId() : 0) {
+                    case 1 -> "CPU";
+                    case 2 -> "Mainboard";
+                    case 3 -> "RAM";
+                    case 4 -> "VGA";
+                    case 5 -> "SSD";
+                    case 6 -> "HDD";
+                    case 7 -> "PSU";
+                    case 8 -> "Case";
+                    case 9 -> "Tản nhiệt";
+                    case 10 -> "Màn hình";
+                    case 11 -> "Phụ kiện";
+                    default -> "Khác";
+                };
+                double price = p.getSalePrice() != null ? p.getSalePrice() : p.getBasePrice();
+                totals.merge(category, Math.max(0.0, price), Double::sum);
+            }
+        }
+        double sum = totals.values().stream().mapToDouble(Double::doubleValue).sum();
+        java.util.Map<String, Integer> percentages = new java.util.LinkedHashMap<>();
+        if (sum <= 0.0) return percentages;
+        for (java.util.Map.Entry<String, Double> entry : totals.entrySet()) {
+            percentages.put(entry.getKey(), (int) Math.round(entry.getValue() * 100.0 / sum));
+        }
+        return percentages;
+    }
+
     public String getPurposeSummaryText() {
         String p = (purpose == null || purpose.isBlank()) ? "gaming" : purpose.trim();
         return "Mục đích sử dụng: " + p;

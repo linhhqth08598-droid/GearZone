@@ -91,12 +91,13 @@ public class PcBuildsDAO {
         } catch (SQLException e) { throw new IllegalStateException("Không thể xóa cấu hình", e); }
     }
 
-    public boolean markSaved(int buildId, Integer userId, String buildName) {
+    /** Dùng chung transaction với updateTotal để tránh tự khóa chéo giữa hai connection. */
+    public boolean markSaved(Connection con, int buildId, Integer userId, String buildName) throws SQLException {
         boolean hasName = buildName != null && !buildName.trim().isEmpty();
         String sql = hasName
                 ? "UPDATE pc_builds SET status = 'SAVED', build_name = ? WHERE build_id = ? AND status <> 'DELETED' AND ((user_id = ?) OR (? IS NULL AND user_id IS NULL))"
                 : "UPDATE pc_builds SET status = 'SAVED' WHERE build_id = ? AND status <> 'DELETED' AND ((user_id = ?) OR (? IS NULL AND user_id IS NULL))";
-        try (Connection con = DBConnect.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
             int idx = 1;
             if (hasName) {
                 ps.setString(idx++, buildName.trim());
@@ -110,8 +111,6 @@ public class PcBuildsDAO {
                 ps.setInt(idx++, userId);
             }
             return ps.executeUpdate() == 1;
-        } catch (SQLException e) {
-            throw new IllegalStateException("Không thể lưu cấu hình", e);
         }
     }
 }

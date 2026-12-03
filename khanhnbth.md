@@ -140,3 +140,20 @@
 - Đối chiếu workbook: Khánh được giao đúng 114/370 UC; effort theo ma trận là 244,6 giờ.
 - Kiểm thử bổ sung qua guest Build PC: Mainboard 4 khe M.2 + 5 SSD NVMe trả compatible=false với cảnh báo vượt khe; đã gửi yêu cầu xóa mềm cấu hình test.
 - Kiểm thử service UC22 bằng test harness: thêm dòng sản phẩm vào thương hiệu ACTIVE thành công, lần thêm trùng tên bị chặn đúng, sau đó xóa sạch dòng dữ liệu thử. Đã đọc thông số thành công cho cả 10 bảng spec_*; phần cập nhật/lưu từng loại qua form admin vẫn cần test UI.
+
+
+### Cập nhật ngày 04/12/2026 – Siết lỗi lưu thông số sản phẩm
+- Rà lại luồng thêm/sửa trong `AdminProductServlet.syncSpecByCategory(...)`: trước đây các exception bị bắt rồi chỉ in stack trace, trong khi `doPost` vẫn có thể báo “thành công”; kết quả `false` từ các DAO `insert/insertFull` cũng bị bỏ qua.
+- Đã bổ sung kiểm tra kết quả ghi của DAO cho 10 nhóm bảng thông số (CPU, Mainboard, RAM, VGA, SSD/HDD, PSU, Case, Cooler, Monitor, Peripheral). Nếu ghi thất bại, ném lỗi có tên nhóm linh kiện và `part_id` để luồng POST hiển thị thông báo lỗi thay vì báo thành công giả.
+- Lỗi phát sinh khi đồng bộ spec được chuyển lên xử lý POST chung; không còn bị nuốt im lặng trong `syncSpecByCategory`.
+- Biên dịch lại sạch 271 file Java bằng `compile_check.ps1`: `JAVAC_EXIT=0`; đã yêu cầu Tomcat reload context và xác minh các route Build PC, cấu hình mẫu, cấu hình đã lưu đều trả HTTP 200.
+- Trạng thái nghiệm thu: UC 60–62 đã có kiểm thử runtime vượt/đủ khe M.2 và cổng SATA được ghi ở nhật ký 03/12; UC 22 đã test service. Thao tác UI Admin cập nhật spec từng loại và submit form UC 22 vẫn cần tài khoản Admin trên trình duyệt để nghiệm thu, chưa tự đánh dấu hoàn thành.
+
+
+### Checklist nghiệm thu cần chủ dự án thao tác trên trình duyệt (04/12/2026)
+Các phần service/DAO đã có kiểm thử tự động hoặc SQL; chỉ còn xác nhận form Admin thật sau thay đổi multipart và xử lý lỗi đồng bộ spec:
+1. Đăng nhập Admin → Danh mục → Thương hiệu. Chọn một thương hiệu ACTIVE, thêm một dòng sản phẩm mới, lưu; kiểm tra dòng mới xuất hiện trong danh sách và tải lại trang vẫn còn. Không dùng tên trùng.
+2. Admin → Sản phẩm. Lần lượt mở một sản phẩm đại diện cho từng nhóm: Mainboard, RAM, VGA, SSD, HDD, PSU, Case, Cooler, Monitor và Peripheral. Sửa một trường spec dễ nhận biết, lưu, mở lại sản phẩm và xác nhận giá trị vẫn giữ nguyên. CPU đã được kiểm tra trước đó.
+3. Với linh kiện vừa sửa, xác nhận thông báo thành công chỉ xuất hiện khi lưu được; nếu nhập giá trị không hợp lệ thì phải thấy thông báo lỗi, không được báo thành công.
+4. Kiểm tra UC 60–62: chọn Mainboard có 4 khe M.2, thêm 5 SSD NVMe và xác nhận cảnh báo vượt khe; sau đó kiểm tra Mainboard 4 cổng SATA với tổng 6 ổ SATA (SSD + HDD) và xác nhận cảnh báo vượt cổng. Thử cấu hình nằm trong giới hạn để chắc chắn không cảnh báo nhầm.
+Không dùng sản phẩm thật đang bán hoặc dữ liệu đơn hàng; ghi lại ID sản phẩm test và khôi phục giá trị ban đầu sau khi kiểm tra.
