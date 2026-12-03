@@ -215,3 +215,12 @@
 
 
 > **Chú thích:** ✅ = đã hoàn thiện & kiểm thử đầy đủ 100%.
+
+
+### Đối chiếu code thực tế ngày 03/12/2026
+Các dòng "100%" và "test full" ở trên là mục tiêu ghi từ 25/11. Rà soát mã nguồn ngày 03/12 cho thấy:
+- UC 289–295 (đổi trả/hoàn tiền): đã bổ sung kiểm tra điều kiện (chủ đơn, đã giao, trong hạn, số lượng), lưu `processed_by`, nhận hàng hoàn (ghi tình trạng, cộng lại kho, ghi `inventory_transactions`), hoàn tiền (`REFUNDED`, số tiền, phương thức, mã giao dịch) và hiển thị cho khách. Đã biên dịch, chưa test tay đủ luồng: đặt đơn → DELIVERED → yêu cầu trả → duyệt → nhận hàng → hoàn tiền.
+- UC 5 (xác thực SĐT): thực hiện bằng **OTP gửi qua Gmail (SMTP)** thay cho SMS, vì SMS cần dịch vụ trả phí bên thứ ba. Luồng `sendPhoneOtp` / `verifyPhone` trong `UserServlet` đặt `is_phone_verified = 1` sau khi nhập đúng mã. Kiến trúc có thể thay bằng SMS gateway về sau.
+- UC 304–309 (hỗ trợ): đã lưu loại ticket, `priority`, `requirement_id`, `current_pc_id` và gán nhân viên tiếp nhận (`assigned_staff_id`).
+- UC 3 (đăng xuất): chỉ hủy session; không ghi `user_verifications` loại SESSION vì ràng buộc DB không cho giá trị này.
+- Tất cả nội dung trên mới được kiểm tra bằng đọc code và biên dịch (318 class). Chưa chạy Tomcat để nghiệm thu giao diện, vì vậy cụm "test full 100%" nên hiểu là "đã có code".

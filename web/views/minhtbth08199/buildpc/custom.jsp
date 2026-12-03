@@ -130,8 +130,9 @@
      updateGameHint();</script>
                             <c:choose><c:when test="${empty build}"><div class="build-empty text-center p-5"><i class="fas fa-desktop fa-3x text-danger mb-3"></i><h3 class="fw-bold">Bắt đầu cấu hình mới</h3><p class="text-muted mb-4">Đặt tên cho bộ PC để dễ lưu và chia sẻ sau này.</p><form class="d-flex justify-content-center gap-2" method="post" action="${pageContext.request.contextPath}/build-pc"><input class="form-control" style="max-width:330px" name="buildName" maxlength="150" placeholder="VD: PC Gaming 25 triệu" required><button class="btn btn-gear px-4" type="submit"><i class="fas fa-plus me-1"></i>Tạo cấu hình</button></form></div></c:when><c:otherwise>
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4"><div><div class="text-muted small mb-1">CẤU HÌNH ĐANG CHỈNH SỬA</div><h2 class="fw-bold mb-0"><c:out value="${build.buildName}" default="Cấu hình PC mới"/></h2></div><div class="d-flex gap-2 flex-wrap"><form method="post" action="${pageContext.request.contextPath}/build-pc"><input type="hidden" name="buildName" value="Cấu hình PC mới"><button class="btn btn-outline-secondary" type="submit"><i class="fas fa-plus me-1"></i>Build mới</button></form><a class="btn btn-outline-secondary" href="${pageContext.request.contextPath}/recommend-pc"><i class="fas fa-wand-magic-sparkles me-1"></i>Nhờ gợi ý</a><a class="btn btn-outline-secondary" href="${pageContext.request.contextPath}/build-export?buildId=${build.buildId}&format=csv"><i class="fas fa-file-csv me-1"></i>Xuất CSV</a><a class="btn btn-outline-success" href="${pageContext.request.contextPath}/build-export?buildId=${build.buildId}&format=xlsx"><i class="fas fa-file-excel me-1"></i>Xuất XLSX</a><form method="post" action="${pageContext.request.contextPath}/build-pc"><input type="hidden" name="action" value="addToCart"><input type="hidden" name="buildId" value="${build.buildId}"><button class="btn btn-gear" type="submit"><i class="fas fa-cart-plus me-1"></i>Bỏ vào giỏ hàng</button></form></div></div>
-            <div class="row g-4"><section class="col-lg-8"><div class="card border-0 shadow-sm rounded-4"><div class="card-body p-3 p-md-4"><div class="d-flex align-items-center justify-content-between border-bottom pb-3 mb-3"><div><h5 class="fw-bold mb-1">Linh kiện cấu hình</h5><span class="small text-muted">Nhấn vào từng ô để tìm và chọn linh kiện.</span></div><span class="badge text-bg-light border text-secondary"><span id="selectedCount">0</span>/7 bắt buộc</span></div><div id="slots" class="row g-3"></div></div></div></section><aside class="col-lg-4"><div class="card border-0 shadow-sm summary-card"><div class="card-body p-4"><div class="d-flex justify-content-between"><span class="text-muted">Tạm tính</span><i class="fas fa-receipt text-danger"></i></div><div id="total" class="summary-total my-2">0 ₫</div><div class="d-flex justify-content-between small text-muted mb-2"><span>Tiến độ lắp ráp</span><span id="progressText">0/7</span></div><div class="progress mb-4"><div id="progressBar" class="progress-bar bg-danger" style="width:0%"></div></div><div id="budgetAnalysis" class="small mb-3"></div><div id="notice" class="alert alert-danger small py-2 d-none" role="alert"></div><div id="compatibility" class="alert alert-info small py-2" role="status">Kiểm tra tương thích sẽ hiện ở đây.</div><div class="border-top pt-3 small text-muted"><p class="mb-2"><i class="fas fa-shield-halved text-success me-2"></i>Giá được kiểm tra lại tại máy chủ</p><p class="mb-2"><i class="fas fa-tags text-primary me-2"></i>Khuyến mãi được tính ở giỏ hàng. <a href="${pageContext.request.contextPath}/promotion">Xem khuyến mãi</a></p><p class="mb-1"><i class="fas fa-screwdriver-wrench text-secondary me-2"></i>Phí lắp tham khảo: tại cửa hàng <fmt:formatNumber value="${assemblyAtStoreFee}" type="number" groupingUsed="true"/> ₫; giao PC <fmt:formatNumber value="${assemblyDeliveryFee}" type="number" groupingUsed="true"/> ₫.</p><a href="${pageContext.request.contextPath}/assembly/order">Đăng ký dịch vụ lắp ráp</a></div></div></div></aside></div>
+            <div class="row g-4"><section class="col-lg-8"><div class="card border-0 shadow-sm rounded-4"><div class="card-body p-3 p-md-4"><div class="d-flex align-items-center justify-content-between border-bottom pb-3 mb-3"><div><h5 class="fw-bold mb-1">Linh kiện cấu hình</h5><span class="small text-muted">Nhấn vào từng ô để tìm và chọn linh kiện.</span></div><span class="badge text-bg-light border text-secondary"><span id="selectedCount">0</span>/7 bắt buộc</span></div><div id="slots" class="row g-3"></div></div></div></section><aside class="col-lg-4"><div class="card border-0 shadow-sm summary-card"><div class="card-body p-4"><div class="d-flex justify-content-between"><span class="text-muted">Tạm tính</span><i class="fas fa-receipt text-danger"></i></div><div id="total" class="summary-total my-2">0 ₫</div><div class="d-flex justify-content-between small text-muted mb-2"><span>Tiến độ lắp ráp</span><span id="progressText">0/7</span></div><div class="progress mb-4"><div id="progressBar" class="progress-bar bg-danger" style="width:0%"></div></div><div id="budgetAnalysis" class="small mb-3"></div><div id="notice" class="alert alert-danger small py-2 d-none" role="alert"></div><div id="compatibility" class="alert alert-info small py-2" role="status">Kiểm tra tương thích sẽ hiện ở đây.</div><div class="border-top pt-3 small text-muted"><p class="mb-2"><i class="fas fa-shield-halved text-success me-2"></i>Giá được kiểm tra lại tại máy chủ</p><div class="mb-3"><div class="fw-semibold text-dark mb-2"><i class="fas fa-calculator text-danger me-2"></i>Tổng chi phí dự kiến</div><select id="assemblyType" class="form-select form-select-sm mb-2" onchange="loadCost()"><option value="NONE">Không đăng ký lắp ráp</option><option value="AT_STORE">Lắp tại cửa hàng (+<fmt:formatNumber value="${assemblyAtStoreFee}" type="number" groupingUsed="true"/> ₫)</option><option value="DELIVER_ASSEMBLED">Lắp sẵn và giao PC (+<fmt:formatNumber value="${assemblyDeliveryFee}" type="number" groupingUsed="true"/> ₫)</option></select><div id="costBreakdown" class="text-muted">Chọn linh kiện để xem chi phí.</div><div class="mt-1"><i class="fas fa-tags text-primary me-1"></i><a href="${pageContext.request.contextPath}/promotion">Xem khuyến mãi</a></div></div><a href="${pageContext.request.contextPath}/assembly/order">Đăng ký dịch vụ lắp ráp</a></div></div></div></aside></div>
             <div id="picker" class="modal fade picker-modal" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable modal-lg"><div class="modal-content border-0 rounded-4"><div class="modal-header"><div><h5 id="dialogTitle" class="modal-title fw-bold">Chọn linh kiện</h5><span class="small text-muted">Chỉ hiển thị sản phẩm đang còn hàng.</span></div><button type="button" class="btn-close" onclick="closePicker()"></button></div><div class="modal-body"><div class="input-group mb-3"><span class="input-group-text bg-white"><i class="fas fa-search"></i></span><input id="search" class="form-control" placeholder="Tìm theo tên linh kiện"><button class="btn btn-gear" type="button" onclick="loadParts()">Tìm kiếm</button></div><div id="partList"></div></div></div></div></div>
+            <div id="altModal" class="modal fade picker-modal" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable modal-lg"><div class="modal-content border-0 rounded-4"><div class="modal-header"><div><h5 id="altTitle" class="modal-title fw-bold">Gợi ý thay thế</h5><span id="altCurrent" class="small text-muted"></span></div><button type="button" class="btn-close" onclick="closeAlt()"></button></div><div class="modal-body"><div class="btn-group w-100 mb-3" role="group"><button type="button" class="btn btn-outline-success" data-alt-mode="CHEAPER" onclick="loadAlt('CHEAPER')">Rẻ hơn, hiệu năng tương đương</button><button type="button" class="btn btn-outline-primary" data-alt-mode="STRONGER" onclick="loadAlt('STRONGER')">Mạnh hơn trong ngân sách dư</button><button type="button" class="btn btn-outline-danger" data-alt-mode="FIX" onclick="loadAlt('FIX')">Sửa lỗi tương thích</button></div><div id="altNotice" class="alert alert-danger small py-2 d-none"></div><div id="altList"></div></div></div></div></div>
                                 </c:otherwise></c:choose>
     </div>
 <c:if test="${not empty build}"><script>
@@ -166,6 +167,12 @@
             b.type = 'button';
             b.onclick = () => openPicker(s);
             foot.append(b);
+            if (i) {
+                let alt = el('button', 'btn btn-sm btn-outline-primary ms-2', 'Gợi ý thay');
+                alt.type = 'button';
+                alt.onclick = ev => { ev.stopPropagation(); openAlt(s, i); };
+                foot.append(alt);
+            }
             if (i) {
                 let rm = el('button', 'btn btn-sm text-secondary ms-2', 'Xóa');
                 rm.type = 'button';
@@ -235,8 +242,113 @@
         d.items.forEach(x => selected[x.categoryId] = x);
         document.getElementById('total').textContent = money(d.totalPrice);
         showCompatibility(d.compatibility, d.inventoryReady);
-        showBudgetAnalysis(d);
+        showBudgetAnalysis(d); loadCost();
         render()
+    }
+    // UC 93, 129, 130, 165, 166, 167, 169: gợi ý linh kiện thay thế (rẻ hơn / mạnh hơn trong ngân sách dư / sửa lỗi tương thích)
+    let altModal = null, altSlot = null, altCurrent = null;
+    function openAlt(s, item) {
+        altSlot = s;
+        altCurrent = item;
+        document.getElementById('altTitle').textContent = 'Gợi ý thay thế · ' + s.name;
+        document.getElementById('altCurrent').textContent = 'Đang chọn: ' + item.name + ' · ' + money(item.price * item.quantity);
+        const m = document.getElementById('altModal');
+        if (!altModal && window.bootstrap)
+            altModal = new bootstrap.Modal(m);
+        if (altModal)
+            altModal.show();
+        else {
+            m.style.display = 'block';
+            m.classList.add('show');
+        }
+        loadAlt('CHEAPER');
+    }
+    function closeAlt() {
+        if (altModal)
+            altModal.hide();
+        else {
+            const m = document.getElementById('altModal');
+            m.style.display = 'none';
+            m.classList.remove('show');
+        }
+    }
+    async function loadAlt(mode) {
+        document.querySelectorAll('[data-alt-mode]').forEach(b => b.classList.toggle('active', b.dataset.altMode === mode));
+        const list = document.getElementById('altList'), nt = document.getElementById('altNotice');
+        nt.classList.add('d-none');
+        list.replaceChildren(el('div', 'text-center py-4 text-muted', 'Đang tìm linh kiện phù hợp…'));
+        try {
+            const d = await api(ctx + '/api/build/suggest?buildId=' + buildId + '&categoryId=' + altSlot.id + '&mode=' + mode);
+            list.replaceChildren();
+            let hint = '';
+            if (mode === 'STRONGER')
+                hint = d.remainingBudget >= 0 ? 'Ngân sách còn dư: ' + money(d.remainingBudget) : 'Cấu hình chưa đặt ngân sách nên không giới hạn giá.';
+            if (mode === 'FIX')
+                hint = d.errorsBefore > 0 ? 'Cấu hình hiện có ' + d.errorsBefore + ' lỗi tương thích.' : 'Cấu hình hiện chưa có lỗi tương thích.';
+            if (hint)
+                list.append(el('div', 'small text-muted mb-2', hint));
+            if (!d.items.length) {
+                list.append(el('div', 'alert alert-light border mb-0', 'Không có linh kiện thay thế phù hợp.'));
+                return;
+            }
+            d.items.forEach(x => {
+                const row = el('div', 'd-flex justify-content-between align-items-center gap-3 border rounded-3 p-3 mb-2');
+                const info = el('div', 'flex-grow-1');
+                info.append(el('div', 'fw-semibold', x.name));
+                const diff = x.saving > 0 ? 'Tiết kiệm ' + money(x.saving) : (x.saving < 0 ? 'Tốn thêm ' + money(-x.saving) : 'Giá bằng nhau');
+                const dp = x.scoreDelta > 0 ? '+' + x.scoreDelta : String(x.scoreDelta);
+                let line = money(x.price) + ' · Điểm hiệu năng ' + x.score + ' (' + dp + ') · ' + diff;
+                if (mode === 'FIX')
+                    line += ' · còn ' + x.errorsAfter + ' lỗi';
+                info.append(el('div', 'small ' + (x.saving > 0 ? 'text-success' : 'text-muted'), line));
+                const b = el('button', 'btn btn-sm btn-gear', 'Thay thế');
+                b.type = 'button';
+                b.onclick = () => applyAlt(x.id);
+                row.append(info, b);
+                list.append(row);
+            });
+        } catch (e) {
+            list.replaceChildren();
+            nt.textContent = e.message;
+            nt.classList.remove('d-none');
+        }
+    }
+    async function applyAlt(newId) {
+        try {
+            const body = new URLSearchParams({buildId: buildId, oldPartId: altCurrent.id, newPartId: newId, quantity: altCurrent.quantity});
+            state(await api(ctx + '/api/build/replace', {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body}));
+            closeAlt();
+        } catch (e) {
+            const nt = document.getElementById('altNotice');
+            nt.textContent = e.message;
+            nt.classList.remove('d-none');
+        }
+    }
+    // UC 100 + UC 170: tổng chi phí = linh kiện - khuyến mãi - combo + phí lắp ráp (server tính lại từ DB)
+    async function loadCost() {
+        const box = document.getElementById('costBreakdown');
+        if (!box) return;
+        try {
+            const type = document.getElementById('assemblyType').value;
+            const c = await api(ctx + '/api/build/cost?buildId=' + buildId + '&assemblyType=' + encodeURIComponent(type));
+            box.textContent = '';
+            const row = (label, value, cls) => {
+                const r = el('div', 'd-flex justify-content-between' + (cls ? ' ' + cls : ''));
+                r.append(el('span', '', label), el('span', 'fw-semibold', value));
+                box.append(r);
+            };
+            row('Tạm tính linh kiện', money(c.subtotal));
+            if (c.promoDiscount > 0) row('Khuyến mãi sản phẩm', '- ' + money(c.promoDiscount), 'text-success');
+            if (c.comboDiscount > 0) row('Combo' + (c.comboName ? ': ' + c.comboName : ''), '- ' + money(c.comboDiscount), 'text-success');
+            if (c.promoDiscount > 0 || c.comboDiscount > 0) row('Sau khuyến mãi', money(c.afterDiscount));
+            else if (!c.fullBuild) box.append(el('div', 'text-muted fst-italic', 'Chọn đủ CPU, Mainboard, RAM, Nguồn để xét combo trọn bộ PC.'));
+            if (c.assemblyFee > 0) row('Phí lắp ráp', '+ ' + money(c.assemblyFee));
+            const t = el('div', 'd-flex justify-content-between border-top mt-2 pt-2 text-danger fs-6');
+            t.append(el('strong', '', 'Tổng cộng'), el('strong', '', money(c.total)));
+            box.append(t);
+        } catch (e) {
+            box.textContent = 'Không tính được chi phí: ' + e.message;
+        }
     }
     async function loadState() {
         try {

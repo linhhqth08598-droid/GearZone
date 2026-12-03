@@ -50,6 +50,46 @@ public class DBConnect {
         }
     }
 
+    /*
+    // ===== CẤU HÌNH SUPABASE POSTGRESQL TẠM ĐÓNG (GIỮ LẠI ĐỂ ĐỐI CHIẾU) =====
+    static {
+        try {
+            Properties props = new Properties();
+            try (InputStream is = DBConnect.class.getClassLoader().getResourceAsStream("db.properties")) {
+                if (is != null) {
+                    props.load(is);
+                }
+            }
+
+            String hostname = props.getProperty("supabase.hostname", "").trim();
+            String port = props.getProperty("supabase.port", "5432").trim();
+            String dbName = props.getProperty("supabase.dbname", "postgres").trim();
+            String username = props.getProperty("supabase.username", "postgres").trim();
+            String password = props.getProperty("supabase.password", "").trim();
+
+            String connectionUrl = "jdbc:postgresql://" + hostname + ":" + port + "/" + dbName + "?sslmode=require";
+
+            HikariConfig config = new HikariConfig();
+            config.setJdbcUrl(connectionUrl);
+            config.setUsername(username);
+            config.setPassword(password);
+            config.setDriverClassName("org.postgresql.Driver");
+
+            config.setMaximumPoolSize(15);
+            config.setMinimumIdle(3);
+            config.setConnectionTimeout(15000);
+            config.setIdleTimeout(300000);
+            config.setMaxLifetime(1200000);
+            config.setKeepaliveTime(60000);
+
+            dataSource = new HikariDataSource(config);
+        } catch (Exception e) {
+            e.printStackTrace(System.out);
+        }
+    }
+    // ===== HẾT PHẦN SUPABASE TẠM ĐÓNG =====
+    */
+
     public static Connection getConnection() {
         try {
             if (dataSource != null) {

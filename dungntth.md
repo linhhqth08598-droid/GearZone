@@ -151,3 +151,11 @@
 - **G – Tư vấn kỹ thuật (1 UC – ✅ test full):** 303 (gửi câu hỏi về thông số kỹ thuật linh kiện).
 
 > **Chú thích:** ✅ = đã hoàn thiện & test full 100%. Cập nhật ngày 25/11/2026.
+
+
+### Đối chiếu code thực tế ngày 03/12/2026
+- Câu cũ "Module F chưa làm" không còn đúng: `UpgradePCService` (~515 dòng), `UpgradePCServlet`, `upgrade.jsp` và `current_pc.jsp` đã có.
+- Đã kiểm tra mẫu: bảo hành có thông báo, lắp ráp, khuyến mãi/combo, hủy đơn quá hạn đều có code. Chưa rà từng UC trong 98 UC.
+- Minh dùng lại `AssemblyService.feeOf` (phí lắp ráp UC 100) và `PromotionService.previewItems` (UC 170) của Dũng; khi sửa hai hàm này cần báo Minh.
+- Cột `is_preset_recommendation` hiện chỉ được `UpgradePCService` ghi giá trị 0 khi tạo build nâng cấp.
+- Cụm "test full 100%" mới được xác minh bằng đọc code và biên dịch, chưa chạy Tomcat để nghiệm thu giao diện.

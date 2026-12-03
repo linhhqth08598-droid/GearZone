@@ -42,6 +42,18 @@ public class BuildApiServlet extends HttpServlet {
                 out.print(json.append("]}").toString());
                 return;
             }
+            if ("/suggest".equals(request.getPathInfo())) {
+                int buildId = intParameter(request, "buildId");
+                requireAccess(request, buildId);
+                out.print(suggestJson(builds.suggest(buildId, intParameter(request, "categoryId"), request.getParameter("mode"))));
+                return;
+            }
+            if ("/cost".equals(request.getPathInfo())) {
+                int buildId = intParameter(request, "buildId");
+                requireAccess(request, buildId);
+                out.print(costJson(builds.cost(buildId, request.getParameter("assemblyType"))));
+                return;
+            }
             if ("/state".equals(request.getPathInfo())) {
                 int buildId = intParameter(request, "buildId");
                 requireAccess(request, buildId);
@@ -159,6 +171,42 @@ public class BuildApiServlet extends HttpServlet {
             .append(",\"errors\":").append(stringArray(result.getErrors()))
             .append(",\"warnings\":").append(stringArray(result.getWarnings())).append("}}");
         return json.toString();
+    }
+
+    private String suggestJson(BuildPCService.SuggestionResult r) {
+        StringBuilder json = new StringBuilder("{\"current\":{\"id\":").append(r.currentPartId)
+                .append(",\"name\":\"").append(escape(r.currentName))
+                .append("\",\"price\":").append(Math.round(r.currentPrice))
+                .append(",\"score\":").append(r.currentScore)
+                .append(",\"quantity\":").append(r.quantity).append('}')
+                .append(",\"remainingBudget\":").append(Math.round(r.remainingBudget))
+                .append(",\"errorsBefore\":").append(r.errorsBefore)
+                .append(",\"items\":[");
+        boolean first = true;
+        for (BuildPCService.Suggestion s : r.items) {
+            if (!first) json.append(',');
+            first = false;
+            json.append("{\"id\":").append(s.partId)
+                .append(",\"name\":\"").append(escape(s.name))
+                .append("\",\"price\":").append(Math.round(s.price))
+                .append(",\"score\":").append(s.score)
+                .append(",\"scoreDelta\":").append(s.scoreDelta)
+                .append(",\"saving\":").append(Math.round(s.saving))
+                .append(",\"errorsAfter\":").append(s.errorsAfter).append('}');
+        }
+        return json.append("]}").toString();
+    }
+
+    private String costJson(BuildPCService.CostSummary c) {
+        return new StringBuilder("{\"subtotal\":").append(Math.round(c.subtotal))
+                .append(",\"promoDiscount\":").append(Math.round(c.promoDiscount))
+                .append(",\"comboDiscount\":").append(Math.round(c.comboDiscount))
+                .append(",\"comboName\":\"").append(escape(c.comboName)).append('"')
+                .append(",\"fullBuild\":").append(c.fullBuild)
+                .append(",\"afterDiscount\":").append(Math.round(c.afterDiscount))
+                .append(",\"assemblyType\":\"").append(escape(c.assemblyType)).append('"')
+                .append(",\"assemblyFee\":").append(Math.round(c.assemblyFee))
+                .append(",\"total\":").append(Math.round(c.totalWithAssembly)).append('}').toString();
     }
 
     private String stringArray(List<String> values) {

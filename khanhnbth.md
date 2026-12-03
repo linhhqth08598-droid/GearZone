@@ -109,3 +109,10 @@
 ### Cập nhật ngày 02/12/2026 – Đồng bộ UC 22 & UC 60–62 trên mã nguồn thực tế
 - Bổ sung form thêm dòng sản phẩm (`action=saveSeries`) và danh sách `seriesList` trên `/admin/catalog?type=brand` (`AdminCatalogServlet.java` + `catalog_brand.jsp`) cho UC 22.
 - Bổ sung kiểm tra tổng số khe M.2 cần dùng (`m2Count`, `hdd`) và cổng SATA (`sata_ports_count`, `sataCount`) trong `CompatibilityService.java` cho UC 60–62; biên dịch sạch `266/266` file `.java` (`JAVAC_EXIT=0`).
+
+
+### Đối chiếu code thực tế ngày 03/12/2026
+- UC 22 (thêm dòng sản phẩm): đã có form `saveSeries` và danh sách `seriesList` trong `/admin/catalog?type=brand`. Cần test tay thêm một dòng sản phẩm và kiểm tra hiển thị.
+- UC 60–62 (tương thích ổ cứng): `CompatibilityService` đã đếm khe M.2 còn dùng và cổng SATA khi có nhiều ổ. Cần test với cấu hình nhiều SSD/HDD (vượt khe M.2, vượt cổng SATA) để xác nhận cảnh báo.
+- Các mục `[ ]` ở Tuần 0 (chốt quy ước nhóm, dữ liệu mẫu, nhánh Git) vẫn chưa được đánh dấu hoàn thành.
+- Mọi nội dung mới chỉ được xác minh bằng đọc code và biên dịch, chưa chạy giao diện.

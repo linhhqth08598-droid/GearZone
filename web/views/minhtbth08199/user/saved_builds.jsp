@@ -20,6 +20,11 @@
         </div>
     </div>
 
+    <c:if test="${not empty sessionScope.error}">
+        <div class="alert alert-danger alert-dismissible fade show"><c:out value="${sessionScope.error}"/>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        <c:remove var="error" scope="session"/>
+    </c:if>
     <c:choose>
         <c:when test="${empty buildHistoryList}">
             <div class="text-center py-5 bg-white rounded-4 shadow-sm">
@@ -28,13 +33,22 @@
             </div>
         </c:when>
         <c:otherwise>
+            <form id="cmpForm" method="get" action="${pageContext.request.contextPath}/user/compare-builds"></form>
+            <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+                <button id="cmpBtn" type="submit" form="cmpForm" class="btn btn-danger btn-sm" disabled>
+                    <i class="fas fa-scale-balanced me-1"></i>So sánh cấu hình đã chọn
+                </button>
+                <small class="text-muted">Tick 2–3 cấu hình để so sánh hiệu năng, giá và FPS.</small>
+            </div>
             <div class="row g-3">
                 <c:forEach var="b" items="${buildHistoryList}">
                     <div class="col-md-6">
                         <div class="card border-0 shadow-sm rounded-4 h-100">
                             <div class="card-body p-4 d-flex flex-column">
                                 <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                    <h5 class="fw-bold mb-0"><c:out value="${b.buildName}"/></h5>
+                                    <h5 class="fw-bold mb-0"><label class="d-flex align-items-center gap-2" style="cursor:pointer">
+                                        <input form="cmpForm" class="form-check-input cmp-check mt-0" type="checkbox" name="id" value="${b.buildId}">
+                                        <span><c:out value="${b.buildName}"/></span></label></h5>
                                     <span class="badge ${b.status == 'SAVED' ? 'bg-success' : 'bg-warning text-dark'}"><c:out value="${b.status}"/></span>
                                 </div>
                                 <div class="text-danger fw-bold fs-5 mb-2">
@@ -56,4 +70,18 @@
     </c:choose>
 </div>
 
+<script>
+    (function () {
+        const boxes = Array.from(document.querySelectorAll('.cmp-check'));
+        const btn = document.getElementById('cmpBtn');
+        if (!btn) return;
+        function sync() {
+            const n = boxes.filter(b => b.checked).length;
+            btn.disabled = n < 2 || n > 3;
+            boxes.forEach(b => { if (!b.checked) b.disabled = n >= 3; });   // tối đa 3 cấu hình
+        }
+        boxes.forEach(b => b.addEventListener('change', sync));
+        sync();
+    })();
+</script>
 <jsp:include page="/views/components/footer.jsp"/>

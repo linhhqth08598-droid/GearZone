@@ -23,6 +23,13 @@ public class RouteAliasServlet extends HttpServlet {
             return;
         }
         if ("/user/saved-builds".equals(path)) {
+            fourSome.model.Users user = (fourSome.model.Users) request.getSession().getAttribute("loggedUser");
+            if (user == null) {
+                request.getSession().setAttribute("redirectAfterLogin", ctx + "/user/saved-builds");
+                response.sendRedirect(ctx + "/auth?action=login");
+                return;
+            }
+            request.setAttribute("buildHistoryList", new linhhqth08598.dao.UserWishlistsDAO().getPcBuildHistory(user.getUserId()));
             request.getRequestDispatcher("/views/minhtbth08199/user/saved_builds.jsp").forward(request, response);
             return;
         }

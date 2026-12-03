@@ -357,3 +357,23 @@
 ### Cập nhật ngày 02/12/2026 – Bổ sung thay thế linh kiện, gợi ý thay thế, phí lắp ráp & tổng sau khuyến mãi
 - Bổ sung `replacePart(...)` trong `BuildPCService.java`, endpoint `POST /api/build/replace` & `POST /api/build/alternatives` trong `BuildApiServlet.java` (UC 93).
 - Bổ sung `findReplacementCandidates(...)`, `calculateReplacementSavings(...)`, `calculateTotalWithAssembly(...)` và `calculateTotalAfterPromotions(...)` trong `RecommendPCService.java` (UC 100, 127, 129–130, 165–167, 169–170); biên dịch sạch `266/266` file `.java` (`JAVAC_EXIT=0`).
+
+
+### Đối chiếu code thực tế ngày 03/12/2026 (ưu tiên đọc mục này nếu mâu thuẫn với các mục phía trên)
+Các mục "Còn thiếu" và "Chưa có" ở phần 1 và 3 là trạng thái cũ (19–25/11). Bảng tiến độ mục 8 từng ghi "Hoàn thành" cho cả 7 giai đoạn; trạng thái chính xác theo code:
+
+**Đã có code (đã biên dịch 318 class, chưa chạy Tomcat/UI để nghiệm thu):**
+- UC 100 + UC 170 – Tổng chi phí cấu hình: `BuildPCService.cost()`, endpoint `GET /api/build/cost`, ô "Tổng chi phí dự kiến" trong `custom.jsp` (tạm tính → khuyến mãi sản phẩm → combo → phí lắp ráp: không lắp / tại cửa hàng 150.000 ₫ / lắp sẵn và giao 250.000 ₫). Dùng `PromotionService.previewItems` và `AssemblyService.feeOf` của Dũng.
+- UC 127 – So sánh 2–3 cấu hình đã lưu: `BuildCompareService`, `BuildCompareServlet`, `compare_builds.jsp` (điểm hiệu năng, giá, điểm/triệu đồng, công suất, tương thích, FPS theo VGA từ `game_fps_benchmarks`). Điểm cấu hình chưa có sẵn được ước tính 40% CPU + 60% GPU (hệ số do nhóm tự chọn).
+- UC 93, 129, 130, 165, 166, 167, 169 – Gợi ý thay thế linh kiện: `BuildPCService.replacePart`, `POST /api/build/replace`, `POST /api/build/alternatives`, `RecommendPCService.findReplacementCandidates` (rẻ hơn / mạnh hơn, hiển thị mức tiết kiệm) và giao diện chọn thay thế trong `custom.jsp`.
+- `saved_builds.jsp` đã nạp danh sách cấu hình của người dùng (trước đây luôn trống) và có yêu cầu đăng nhập.
+- Gợi ý có 4 phương án (cân bằng / CPU / GPU / tiết kiệm) và có dùng `game_fps_benchmarks`; dòng "chưa dùng `game_fps_benchmarks`, chưa có 2–3 phương án" ở phần 1 và Tuần 5 không còn đúng.
+
+**Còn hạn chế, chưa nên ghi "hoàn thành 100%":**
+- UC 125 – Đề xuất cấu hình dễ nâng cấp: mới có ghi chú chữ `getUpgradePlanNote()` trên thẻ phương án; chưa có thuật toán ưu tiên mainboard/PSU/case dư địa nâng cấp.
+- UC 120–122 – Cấu hình mẫu dự phòng: cột `pc_builds.is_preset_recommendation` chưa được dùng ở luồng gợi ý của Minh (chỉ `UpgradePCService` của Dũng ghi giá trị 0). Chưa có bộ cấu hình mẫu.
+- Kiểm tra tương thích tự động chủ yếu thuộc `CompatibilityService` của Khánh (xem khanhnbth.md về tương thích ổ cứng).
+- Chưa có kiểm thử end-to-end trên trình duyệt cho nhóm UC mới (100, 127, 170, 93, 129–130, 165–169).
+- Ghi chú: các mục nhật ký ngày 02/12 nhắc `calculateTotalWithAssembly` / `calculateTotalAfterPromotions` trong `RecommendPCService`; hai hàm này có tồn tại nhưng giao diện hiện gọi qua `BuildPCService.cost()`.
+
+**Trạng thái tổng hợp mục 8:** A1 hoàn thành · A2 hoàn thành một phần (tương thích ổ cứng nằm ở phần Khánh) · A3 hoàn thành (có thêm so sánh UC 127) · B hoàn thành theo code, chưa nghiệm thu UI · C hoàn thành một phần (thiếu UC 120–122, 125) · D hoàn thành (UC 100, 170, thay thế) · Tích hợp/test: chưa chạy end-to-end.
