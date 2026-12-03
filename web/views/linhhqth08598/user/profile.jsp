@@ -111,6 +111,7 @@
                             <%-- UC 5: xác thực số điện thoại bằng OTP gửi qua Gmail --%>
                             <hr class="my-4">
                             <h6 class="fw-bold mb-3"><i class="fas fa-mobile-alt text-danger me-2"></i>Xác thực số điện thoại</h6>
+                <p class="small text-muted mb-2">Mã OTP được gửi về email đăng ký của tài khoản (không gửi SMS) để xác nhận bạn là chủ tài khoản đang liên kết số này.</p>
                             <c:choose>
                                 <c:when test="${empty sessionScope.loggedUser.phoneNumber}">
                                     <p class="text-muted mb-0">Hãy nhập số điện thoại ở trên rồi lưu để xác thực.</p>

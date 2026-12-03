@@ -377,3 +377,12 @@ Các mục "Còn thiếu" và "Chưa có" ở phần 1 và 3 là trạng thái c
 - Ghi chú: các mục nhật ký ngày 02/12 nhắc `calculateTotalWithAssembly` / `calculateTotalAfterPromotions` trong `RecommendPCService`; hai hàm này có tồn tại nhưng giao diện hiện gọi qua `BuildPCService.cost()`.
 
 **Trạng thái tổng hợp mục 8:** A1 hoàn thành · A2 hoàn thành một phần (tương thích ổ cứng nằm ở phần Khánh) · A3 hoàn thành (có thêm so sánh UC 127) · B hoàn thành theo code, chưa nghiệm thu UI · C hoàn thành một phần (thiếu UC 120–122, 125) · D hoàn thành (UC 100, 170, thay thế) · Tích hợp/test: chưa chạy end-to-end.
+
+
+### Cập nhật ngày 03/12/2026 (buổi tối) – Hoàn thiện UC 120–122, 125, 126
+- **UC 120–122, 126 – Cấu hình mẫu:** trang mới `/build-presets` (`PresetBuildServlet`, `preset_builds.jsp`, `PresetBuildService`, `PresetBuildDAO`). Mẫu lưu trong `pc_builds` với `is_preset_recommendation = 1`, `user_id = NULL`, `recommendation_type` = `BY_NEED` / `BY_BUDGET` / `BY_GAME` / `UPGRADABLE`. Lọc theo loại mẫu, nhu cầu (`profile_id`), mức ngân sách (kèm tên phân khúc từ `budget_tier_rules`) và game. Nút "Dùng cấu hình này" nhân bản mẫu thành cấu hình riêng (ghi `copied_from_build_id`), khách chưa đăng nhập vẫn dùng được.
+- Mẫu tự sinh từ kho hiện tại (chạy nền, tối đa 1 lần/10 phút); mẫu có linh kiện hết hàng bị xóa mềm và sinh lại. Đã chạy thử trên SQL Server: sinh 44 mẫu trong khoảng 5 giây (20 theo nhu cầu, 4 tối ưu chi phí, 16 theo game, 4 dễ nâng cấp), chạy lần 2 không tạo trùng, nhân bản thử thành công.
+- **UC 125 – Dễ nâng cấp:** `RecommendPCService.recommendUpgradable` dựng cấu hình ở khoảng 85% ngân sách, rồi đổi sang Mainboard nhiều khe RAM/M.2 hơn và PSU dư ít nhất 30% công suất nếu còn ngân sách và qua kiểm tra tương thích. Thẻ mẫu hiển thị số khe RAM, khe M.2 và công suất PSU. Với kho hiện tại, mức 15 triệu nâng PSU 550W → 750W; từ mức 25 triệu trở lên các mainboard trong kho cùng 4 khe RAM / 2 khe M.2 nên chỉ khác ở PSU.
+- Biên dịch sạch 271 file Java (`JAVAC_EXIT=0`). Chưa test trên trình duyệt: cần mở `/build-presets` lần đầu (mẫu hiện sau vài giây), lọc, rồi bấm "Dùng cấu hình này".
+- Lưu ý: các mẫu có `user_id = NULL` nên có thể xuất hiện trong báo cáo đếm `pc_builds`; lọc thêm `is_preset_recommendation = 0` nếu cần số liệu cấu hình người dùng.
+- Cập nhật trạng thái: UC 120–122, 125, 126 đã có code (trước đó ghi là còn hạn chế).

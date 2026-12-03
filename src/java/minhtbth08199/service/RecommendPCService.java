@@ -525,6 +525,133 @@ public class RecommendPCService {
             }
         }
     }
+    /**
+     * UC 125: cấu hình có khả năng nâng cấp trong tương lai.
+     * Dựng cấu hình cân bằng ở khoảng 85% ngân sách, rồi dùng phần dư để đổi sang Mainboard
+     * nhiều khe RAM / M.2 hơn và PSU dư công suất (>= 130% mức hiện tại), vẫn kiểm tra tương thích.
+     */
+    public List<Parts> recommendUpgradable(double budget, String purpose, int ramGb, int fps, List<Integer> gameIds) {
+        List<Parts> base;
+        try {
+            base = recommend(budget * 0.85, purpose, "balanced", "general", ramGb, fps,
+                    gameIds, "1080p", "HIGH", 0, false, "ANY");
+        } catch (IllegalArgumentException tooTight) {
+            base = recommend(budget, purpose, "balanced", "general", ramGb, fps,
+                    gameIds, "1080p", "HIGH", 0, false, "ANY");
+        }
+        List<Parts> result = new ArrayList<>(base);
+        Map<Integer, Parts> selected = new HashMap<>();
+        for (Parts p : result) selected.put(p.getCategoryId(), p);
+
+        Parts board = selected.get(2);
+        if (board != null) {
+            int currentRank = boardHeadroomRank(board.getPartId());
+            for (Parts cand : headroomCandidates(2)) {
+                if (cand.getPartId() == board.getPartId()) continue;
+                if (boardHeadroomRank(cand.getPartId()) <= currentRank) continue;
+                if (totalPickedPrice(result) - price(board) + price(cand) > budget) continue;
+                if (!fitsCompatibility(2, cand, selected)) continue;
+                swap(result, selected, board, cand);
+                break;
+            }
+        }
+        Parts psu = selected.get(7);
+        if (psu != null) {
+            int needWatts = (int) Math.ceil(psuWatts(psu.getPartId()) * 1.3);
+            for (Parts cand : headroomCandidates(7)) {          // công suất tăng dần
+                if (cand.getPartId() == psu.getPartId() || psuWatts(cand.getPartId()) < needWatts) continue;
+                if (totalPickedPrice(result) - price(psu) + price(cand) > budget) continue;
+                if (!fitsCompatibility(7, cand, selected)) continue;
+                swap(result, selected, psu, cand);
+                break;
+            }
+        }
+        return result;
+    }
+
+    /** Dòng tóm tắt dư địa nâng cấp: khe RAM, khe M.2, công suất PSU. */
+    public String upgradeHeadroomSummary(List<Parts> parts) {
+        int ramSlots = 0, m2 = 0, watts = 0;
+        for (Parts p : parts) {
+            if (p.getCategoryId() == 2) {
+                int[] s = boardSlots(p.getPartId());
+                ramSlots = s[0]; m2 = s[1];
+            } else if (p.getCategoryId() == 7) {
+                watts = psuWatts(p.getPartId());
+            }
+        }
+        return "Mainboard " + ramSlots + " khe RAM · " + m2 + " khe M.2 · PSU " + watts + "W";
+    }
+
+    private void swap(List<Parts> result, Map<Integer, Parts> selected, Parts oldPart, Parts newPart) {
+        result.removeIf(p -> p.getPartId() == oldPart.getPartId());
+        result.add(newPart);
+        selected.put(newPart.getCategoryId(), newPart);
+    }
+
+    private int boardHeadroomRank(int partId) {
+        int[] s = boardSlots(partId);
+        return s[0] * 10 + s[1];
+    }
+
+    private int[] boardSlots(int partId) {
+        String sql = "SELECT ram_slots, m2_slots_count FROM spec_mainboard WHERE part_id = ?";
+        try (java.sql.Connection con = fourSome.url.DBConnect.getConnection();
+             java.sql.PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, partId);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return new int[]{rs.getInt(1), rs.getInt(2)};
+            }
+        } catch (Exception e) { e.printStackTrace(); }
+        return new int[]{0, 0};
+    }
+
+    private int psuWatts(int partId) {
+        String sql = "SELECT wattage FROM spec_psu WHERE part_id = ?";
+        try (java.sql.Connection con = fourSome.url.DBConnect.getConnection();
+             java.sql.PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, partId);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getInt(1);
+            }
+        } catch (Exception e) { e.printStackTrace(); }
+        return 0;
+    }
+
+    /** Mainboard: nhiều khe nhất trước. PSU: công suất tăng dần. Chỉ lấy hàng còn bán và còn kho. */
+    private List<Parts> headroomCandidates(int categoryId) {
+        String order = categoryId == 2
+                ? "ORDER BY s.ram_slots DESC, s.m2_slots_count DESC, COALESCE(p.sale_price, p.base_price) ASC"
+                : "ORDER BY s.wattage ASC, COALESCE(p.sale_price, p.base_price) ASC";
+        String spec = categoryId == 2 ? "spec_mainboard" : "spec_psu";
+        String sql = "SELECT p.* FROM parts p JOIN " + spec + " s ON s.part_id = p.part_id "
+                + "JOIN categories c ON c.category_id = p.category_id "
+                + "JOIN inventory i ON i.part_id = p.part_id "
+                + "WHERE p.category_id = ? AND c.status = 'ACTIVE' AND p.status = 'ACTIVE' AND i.status = 'ACTIVE' "
+                + "AND (i.stock_quantity - i.reserved_quantity) > 0 " + order;
+        List<Parts> out = new ArrayList<>();
+        try (java.sql.Connection con = fourSome.url.DBConnect.getConnection();
+             java.sql.PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, categoryId);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Parts p = new Parts();
+                    p.setPartId(rs.getInt("part_id"));
+                    p.setCategoryId(rs.getInt("category_id"));
+                    p.setPartName(rs.getString("part_name"));
+                    p.setBasePrice(rs.getDouble("base_price"));
+                    double sale = rs.getDouble("sale_price");
+                    p.setSalePrice(rs.wasNull() ? null : sale);
+                    p.setIsRgb(rs.getBoolean("is_rgb"));
+                    p.setGamingPerformanceScore(rs.getInt("gaming_performance_score"));
+                    p.setStatus(rs.getString("status"));
+                    out.add(p);
+                }
+            }
+        } catch (Exception e) { e.printStackTrace(); }
+        return out;
+    }
+
     public List<String> compatibilityNotes(List<Parts> parts) {
         List<String> notes = new ArrayList<>();
         for (Parts p : parts) if (!catalog.hasCompatibilitySpecs(p.getCategoryId(), p.getPartId()))
