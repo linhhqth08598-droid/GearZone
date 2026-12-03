@@ -14,11 +14,12 @@ import minhtbth08199.dao.BuildPartsDAO;
 public class RecommendPCService {
     private final BuildPartsDAO catalog = new BuildPartsDAO();
     private final BudgetTierService budgetTierService = new BudgetTierService();
-    // Leave only case and peripherals to the customer. Include a monitor in the recommendation.
+    // Keep the recommendation aligned with Build PC: Case is required; HDD, cooler, monitor and peripherals are optional.
     // Pick RAM before the motherboard so the selected board can match its DDR generation.
-    private static final int[] CATEGORIES = {3, 1, 2, 4, 5, 6, 7, 9, 10};
-    private static final int[] REQUIRED_CATS = {1, 2, 3, 4, 5, 7, 10};
-    private static final String[] REQUIRED_LABELS = {"CPU", "Mainboard", "RAM", "Card đồ họa", "SSD", "Nguồn", "Màn hình"};
+    private static final int[] CATEGORIES = {3, 1, 2, 4, 5, 6, 7, 8, 9, 10};
+    // Must match Build PC's seven required slots: CPU, Mainboard, RAM, VGA, SSD, PSU and Case.
+    private static final int[] REQUIRED_CATS = {1, 2, 3, 4, 5, 7, 8};
+    private static final String[] REQUIRED_LABELS = {"CPU", "Mainboard", "RAM", "Card đồ họa", "SSD", "Nguồn", "Vỏ máy (Case)"};
 
     public List<Integer> availableRamSizes() {
         return catalog.findAvailableRamCapacities();
@@ -159,9 +160,7 @@ public class RecommendPCService {
             minPriceByCat.put(req, minimumPrice(list, req, ramGb, fps, ramCapacityByPart, refreshRateByPart));
         }
         double ramReserve = minPriceByCat.get(3);
-        double monitorReserve = minPriceByCat.get(10);
         if (!Double.isFinite(ramReserve)) throw new IllegalArgumentException("Không còn RAM " + ramGb + " GB trong kho.");
-        if (!Double.isFinite(monitorReserve)) throw new IllegalArgumentException("Không có màn hình phù hợp từ " + fps + " Hz đang còn hàng.");
         double totalMinRequired = 0;
         for (int req : required) {
             double mp = minPriceByCat.get(req);
@@ -402,7 +401,7 @@ public class RecommendPCService {
     }
 
     private int remainingRequiredCount(int currentIndex, Map<Integer, Parts> byCategory) {
-        int[] required = {1, 2, 3, 4, 5, 7, 10};
+        int[] required = REQUIRED_CATS;
         int count = 0;
         for (int req : required) {
             if (byCategory.containsKey(req)) continue;
@@ -415,8 +414,8 @@ public class RecommendPCService {
 
     private double[] resolveWeights(double budget, String purpose, String priority, String game) {
         double[] weights = "office".equals(purpose)
-                ? new double[]{.14, .16, .09, .02, .11, .06, .12, .04, .16}
-                : new double[]{.12, .20, .09, .28, .07, .035, .11, .035, .06};
+                ? new double[]{.14, .16, .09, .02, .11, .06, .12, .035, .025, .16}
+                : new double[]{.12, .20, .09, .28, .07, .035, .11, .035, .025, .035};
         BudgetTierRules tier = budgetTierService.findTier(BigDecimal.valueOf(budget));
         if (tier != null && !"office".equals(purpose)) {
             double cpuW = tier.getCpuPercent() / 100.0;
@@ -433,6 +432,7 @@ public class RecommendPCService {
                 stoW * 0.25,
                 othW * 0.25,
                 othW * 0.30,
+                othW * 0.15,
                 0.06
             };
         }

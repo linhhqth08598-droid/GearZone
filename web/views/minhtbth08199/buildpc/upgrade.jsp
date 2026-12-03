@@ -135,6 +135,9 @@
                                         <button type="submit" name="addToCart" value="true" class="btn btn-primary btn-sm">
                                             <i class="fas fa-cart-plus me-1"></i>Tạo cấu hình & Thêm vào giỏ hàng
                                         </button>
+                                        <button type="submit" name="addToCart" value="false" class="btn btn-outline-secondary btn-sm">
+                                            <i class="fas fa-save me-1"></i>Chỉ tạo cấu hình, chưa thêm giỏ
+                                        </button>
                                     </form>
                                 </c:if>
                                 <c:if test="${plan.afterBuildId != null}">

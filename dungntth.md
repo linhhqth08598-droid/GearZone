@@ -167,3 +167,20 @@
 - Effort theo ma trận hiện tại: 244,7 giờ.
 - Lần rà soát này không thay đổi nghiệp vụ module Dũng. Các trạng thái test 98/98 ở các mục trước là nhật ký do thành viên ghi nhận; đợt này chỉ chạy smoke test tích hợp và build toàn dự án, không chạy lại độc lập từng test case.
 - Kết quả tổng hợp và các mục còn cần nghiệm thu của nhóm: xem RA_SOAT_370_UC_2026-12-03.md.
+
+### Rà soát bổ sung ngày 04/12/2026 – Sửa cờ thêm giỏ hàng trong luồng nâng cấp PC
+- Rà `UpgradePCServlet.doPost(action=applyPlan)`: biểu thức cũ coi mọi giá trị `addToCart` khác null là `true`, kể cả chuỗi `false`. Điều này có thể khiến request không yêu cầu thêm giỏ vẫn bị thêm linh kiện vào giỏ.
+- Sửa sang `Boolean.parseBoolean(request.getParameter("addToCart"))`; chỉ giá trị `true` không phân biệt hoa thường mới bật thao tác thêm giỏ. Form hiện tại gửi `value="true"`, nên hành vi nút đang dùng được giữ nguyên.
+- Kiểm tra `UpgradePCService.applyBuildFromHistory(...)`: truy vấn xác nhận `build_id`, `user_id` và trạng thái `DRAFT`/`SAVED` trước khi lấy chi tiết, không cho dùng cấu hình lịch sử của tài khoản khác.
+- Biên dịch lại toàn bộ 271 file Java bằng `compile_check.ps1`: `JAVAC_EXIT=0`; `git diff --check` thành công. Chưa chạy POST bằng phiên người dùng thật; cần kiểm thử 2 trường hợp `addToCart=true` và không gửi/`false` khi có giao diện gọi tương ứng.
+
+
+### Đối chiếu phần còn lại sau rà soát 04/12/2026
+- Module F: luồng `applyPlan` đã sửa parse `addToCart` tường minh; giao diện có hai submit button `true` và `false`. Mã đã compile trong Ant clean/dist và compile_check. Chưa tự đánh dấu end-to-end bằng tài khoản thật cho nhánh `false`; đây là nghiệm thu UI còn lại, không phải TODO code.
+- Các Module A–G được ghi hoàn thiện trong checklist thành viên; không thấy checkbox code TODO còn mở trong phần tiến độ cuối file. Không có thay đổi nghiệp vụ khác được thêm chỉ để làm đẹp checklist.
+
+
+### Cập nhật 04/12/2026 – Backlog thiếu chức năng code toàn dự án
+- Đã lập file đối chiếu tập trung `CON_THIEU_CODE_370_UC.md` tại thư mục gốc GearZone.
+- Kết luận theo bằng chứng hiện có: chưa xác nhận UC nào hoàn toàn chưa có code; còn 2 điểm cần đối chiếu nguyên văn UC trước khi xác định có phải thiếu chức năng: (1) tự động hoàn tiền PayOS khi hủy đơn online đã thanh toán; (2) tự động thu thập/chạy benchmark phần cứng trong UC 259–266 hay chỉ cần ghi nhận kết quả thủ công.
+- UC5 OTP Gmail SMTP là phương án nhóm chấp nhận, không tính thiếu SMS. Các thao tác UI Admin/Build PC còn chờ xác nhận được tách riêng, không ghi nhầm thành thiếu code.

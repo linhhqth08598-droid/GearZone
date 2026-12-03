@@ -91,7 +91,7 @@ public class UpgradePCServlet extends HttpServlet {
 
             if ("applyPlan".equals(action)) {
                 String planType = request.getParameter("planType");
-                boolean addToCart = "true".equals(request.getParameter("addToCart")) || request.getParameter("addToCart") != null;
+                boolean addToCart = Boolean.parseBoolean(request.getParameter("addToCart"));
                 PcBuilds created = upgradeService.applyPlanAndCreateBuild(user.getUserId(), planType, addToCart);
                 session.setAttribute("message", "Đã tạo cấu hình nâng cấp '" + created.getBuildName() + "'"
                         + (addToCart ? " và thêm linh kiện nâng cấp vào giỏ hàng." : "."));

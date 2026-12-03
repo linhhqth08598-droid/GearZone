@@ -157,3 +157,23 @@ Các phần service/DAO đã có kiểm thử tự động hoặc SQL; chỉ cò
 3. Với linh kiện vừa sửa, xác nhận thông báo thành công chỉ xuất hiện khi lưu được; nếu nhập giá trị không hợp lệ thì phải thấy thông báo lỗi, không được báo thành công.
 4. Kiểm tra UC 60–62: chọn Mainboard có 4 khe M.2, thêm 5 SSD NVMe và xác nhận cảnh báo vượt khe; sau đó kiểm tra Mainboard 4 cổng SATA với tổng 6 ổ SATA (SSD + HDD) và xác nhận cảnh báo vượt cổng. Thử cấu hình nằm trong giới hạn để chắc chắn không cảnh báo nhầm.
 Không dùng sản phẩm thật đang bán hoặc dữ liệu đơn hàng; ghi lại ID sản phẩm test và khôi phục giá trị ban đầu sau khi kiểm tra.
+
+
+### Xác minh build cuối ngày 04/12/2026
+- Chạy lại `compile_check.ps1`: biên dịch đủ 271 file Java, `JAVAC_EXIT=0`.
+- Chạy Ant của Apache NetBeans bằng đường dẫn cài đặt thực tế: `ant clean dist` trả `BUILD SUCCESSFUL`, `ANT_CLEAN_DIST_EXIT=0`; WAR được build lại từ source hiện tại.
+- `git diff --check` trả mã 0. Không stage/commit; không chỉnh workbook.
+- Còn nghiệm thu UI Admin: submit form thêm dòng sản phẩm UC22 và lưu spec các nhóm Mainboard/RAM/VGA/SSD/HDD/PSU/Case/Cooler/Monitor/Peripheral. Đây là bước cần phiên Admin thao tác trên trình duyệt, không thể xác nhận chỉ bằng build.
+
+
+### Đối chiếu phần còn lại sau rà soát 04/12/2026
+- Phần service/DAO UC22 đã có test harness thêm mới, chặn trùng tên và dọn dữ liệu test; các bảng spec_* đã đọc được dữ liệu. Phần còn lại là submit form UC22 bằng tài khoản Admin.
+- Phần CompatibilityService UC60–62 đã có kiểm thử runtime với số lượng M.2/NVMe và SATA vượt/không vượt giới hạn; không còn TODO code cho logic đếm số ổ trong nhật ký 03/12.
+- Việc lưu/cập nhật spec qua giao diện Admin cho 10 nhóm ngoài CPU vẫn là nghiệm thu thủ công; thay đổi kiểm tra kết quả DAO và lỗi đồng bộ ngày 04/12 đã compile thành công. Không đánh dấu các thao tác UI này là đã test nếu chưa có kết quả cụ thể.
+- Nhánh riêng `khanhnb08894` chưa tạo vì repo đang dùng chung branch `main` với thay đổi của cả nhóm; không tự chuyển nhánh để tránh làm gián đoạn working tree chung. Không stage/commit.
+
+
+### Cập nhật 04/12/2026 – Backlog thiếu chức năng code toàn dự án
+- Đã lập file đối chiếu tập trung `CON_THIEU_CODE_370_UC.md` tại thư mục gốc GearZone.
+- Kết luận theo bằng chứng hiện có: chưa xác nhận UC nào hoàn toàn chưa có code; còn 2 điểm cần đối chiếu nguyên văn UC trước khi xác định có phải thiếu chức năng: (1) tự động hoàn tiền PayOS khi hủy đơn online đã thanh toán; (2) tự động thu thập/chạy benchmark phần cứng trong UC 259–266 hay chỉ cần ghi nhận kết quả thủ công.
+- UC5 OTP Gmail SMTP là phương án nhóm chấp nhận, không tính thiếu SMS. Các thao tác UI Admin/Build PC còn chờ xác nhận được tách riêng, không ghi nhầm thành thiếu code.

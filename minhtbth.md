@@ -445,3 +445,49 @@ Các checkbox chưa hoàn thành ở phần lộ trình đầu file là trạng 
 - Bổ sung `RecommendationOption.getBudgetAllocationPercentages()`: cộng giá linh kiện theo 11 nhóm (CPU, Mainboard, RAM, VGA, SSD, HDD, PSU, Case, Cooler, Monitor, Peripheral), dùng giá khuyến mãi nếu có và tính tỷ lệ trên tổng giá cấu hình; bỏ qua giá âm/linh kiện null.
 - Hiển thị thanh tỷ trọng theo từng nhóm ngay trên thẻ mỗi phương án tại `recommend.jsp`, kèm nhãn phần trăm và thuộc tính ARIA cho khả năng tiếp cận. Đây là phân bổ theo giá các món trong phương án, không phải tỷ lệ theo ngân sách mục tiêu.
 - Biên dịch lại 271 file Java: `JAVAC_EXIT=0`; `git diff --check` thành công. Chưa nghiệm thu hiển thị thực tế trên trình duyệt; cần mở `/recommend-pc`, tạo gợi ý và đối chiếu tổng tỷ trọng/nhãn với danh sách linh kiện từng thẻ.
+
+
+### Xác minh build cuối ngày 04/12/2026
+- Chạy lại `compile_check.ps1`: biên dịch đủ 271 file Java, `JAVAC_EXIT=0`.
+- Chạy Ant của Apache NetBeans bằng đường dẫn cài đặt thực tế: `ant clean dist` trả `BUILD SUCCESSFUL`, `ANT_CLEAN_DIST_EXIT=0`; WAR được build lại từ source hiện tại.
+- `git diff --check` trả mã 0. Không stage/commit; không chỉnh workbook.
+- Các UC mới đã có code theo các mục cập nhật phía trên; còn nghiệm thu thao tác giao diện thực tế cho wizard, preset, build/compare/upgrade/export và biểu đồ phân bổ ngân sách UC157. Build thành công không thay thế kiểm thử hành vi trên trình duyệt.
+
+
+### Rà soát bổ sung ngày 04/12/2026 – Đối chiếu checklist cũ với code hiện tại
+- Các checkbox `[ ]` ở phần kế hoạch ban đầu mô tả trạng thái 25/11, không còn phản ánh code hiện tại: Case/Mainboard/VGA và chiều cao tản nhiệt đã dùng `CompatibilityService` của Khánh; wizard nhiều bước, game động, mức đồ họa/phong cách/ưu tiên/RGB, UC 179, đề xuất dễ nâng cấp/preset, debounce 300 ms và biểu đồ UC157 đã có các mục triển khai phía dưới.
+- Không đánh dấu hoàn tất giả cho FPS: `game_fps_benchmarks` chỉ cung cấp FPS khi DB có benchmark tương ứng; không cam kết FPS thực nghiệm cho mọi cấu hình/game.
+- Đã sửa thêm lỗi boolean `addToCart` trong `UpgradePCServlet`: chỉ chuỗi `true` mới thêm linh kiện vào giỏ; chi tiết và kết quả compile ghi ở `dungntth.md`.
+- Còn nghiệm thu UI trên trình duyệt: wizard và biểu đồ UC157; lọc/sao chép preset; thao tác build/compare/upgrade/export; luồng giỏ hàng bằng tài khoản thật. Không thể kết luận hoàn tất toàn bộ 73 UC chỉ từ compile/HTTP 200.
+
+- Hoàn thiện giao diện áp dụng phương án nâng cấp: thêm lựa chọn riêng **Chỉ tạo cấu hình, chưa thêm giỏ** bên cạnh **Tạo cấu hình & Thêm vào giỏ hàng**. Backend đã parse boolean chính xác; hai nút gửi `true`/`false` tường minh.
+
+
+### Khắc phục lỗi màn hình trắng khi hoàn tất wizard /recommend-pc – 04/12/2026
+- Đối chiếu log Tomcat `localhost.2026-12-04.log`: `POST /gearzone/recommend-pc` trả HTTP 500 do `JspPropertyNotFoundException` tại `recommend.jsp` dòng 48; EL không tìm thấy thuộc tính `budgetAllocationPercentages` trên `RecommendationOption` vì Tomcat đang giữ class cũ.
+- Xác minh source `RecommendationOption` có `getBudgetAllocationPercentages()` và class trong `build/web/WEB-INF/classes` đã biên dịch có getter bằng `javap`.
+- Xác minh Tomcat dùng docBase `D:\GitHub\GearZone\build\web`; kích hoạt reload context bằng cập nhật timestamp descriptor `gearzone.xml` (Tomcat log xác nhận undeploy/deploy lại `/gearzone`).
+- Kiểm thử HTTP sau reload: GET `/gearzone/recommend-pc` = 200; POST wizard với bộ dữ liệu test (gaming, 25 triệu, 1080p, 165 Hz, RAM 8 GB, SSD không ưu tiên, HIGH, ANY, balanced) = 200; HTML có phần phân bổ ngân sách, có các phương án cấu hình và không có `JspPropertyNotFoundException`.
+- Bài test POST chỉ tạo danh sách phương án trong session, không chọn phương án và không tạo build/ghi dữ liệu cấu hình.
+- Người dùng đã xác nhận các mục kiểm thử 1, 2, 3, 5 hoàn tất; chỉ yêu cầu xử lý lỗi màn hình trắng ở bước 3/3. Cần người dùng tải lại `/recommend-pc` và thử gửi lại wizard trên trình duyệt đang dùng để xác nhận giao diện thật sau reload.
+
+
+### Đồng bộ 7 linh kiện bắt buộc giữa Recommend PC và Build PC – 04/12/2026
+- Xác định nguyên nhân người dùng thấy 6/7: `RecommendPCService.REQUIRED_CATS` trước đây bắt buộc `{CPU, Mainboard, RAM, VGA, SSD, PSU, Monitor}` (category 10), trong khi `custom.jsp` đánh dấu bắt buộc `{CPU, Mainboard, RAM, VGA, SSD, PSU, Case}` (category 8); Monitor ở Build PC là tùy chọn. Do đó build gợi ý có Monitor nhưng thiếu Case nên bộ đếm chỉ đạt 6/7.
+- Đồng bộ `RecommendPCService`: REQUIRED_CATS giờ là `{1,2,3,4,5,7,8}`; thêm Case vào danh sách category được phân bổ ngân sách; chuyển Monitor về nhóm tùy chọn. Cập nhật labels, remainingRequiredCount và weights 10 nhóm để phù hợp thứ tự category.
+- Gỡ điều kiện bắt buộc phải có màn hình trong kho; FPS vẫn là tiêu chí người dùng nhập, nhưng màn hình không còn chiếm slot bắt buộc.
+- Kiểm thử sau reload Tomcat: GET `/recommend-pc` HTTP 200; POST gợi ý HTTP 200; HTML trả về các phương án, mỗi phương án chứa đủ 7 nhóm bắt buộc và tên Case (ví dụ NZXT H9 Flow / NZXT H6 Flow); HDD và tản nhiệt có thể xuất hiện thêm dưới dạng tùy chọn. Không còn bắt buộc Monitor trong danh sách 7 món.
+- Build lại `ant clean dist`: BUILD SUCCESSFUL; compile 271 Java files thành công; `git diff --check` exit 0. Chưa tạo build mới trong tài khoản người dùng trong bài test HTTP (chỉ kiểm thử danh sách phương án).
+- Cần người dùng tải lại trình duyệt và chọn một phương án gợi ý để xác nhận bộ đếm trên `/build-pc` hiển thị 7/7.
+
+
+### Đối chiếu phần còn lại sau rà soát 04/12/2026
+- Các checkbox đầu file là kế hoạch cũ 25/11, không phải các TODO còn thiếu trong source hiện tại; các tính năng tương ứng đã được triển khai ở những cập nhật chi tiết phía dưới.
+- Đã bổ sung đồng bộ danh sách 7 category bắt buộc giữa Recommend PC và Build PC (CPU, Mainboard, RAM, VGA, SSD, PSU, Case); Monitor chuyển về tùy chọn. Kiểm thử POST sau reload trả HTTP 200 và các option có Case.
+- Không còn TODO code cụ thể được xác định trong các hạng mục recommendation/upgrade được liệt kê. Việc còn lại là nghiệm thu UI bằng tài khoản thật: chọn option gợi ý để xác nhận badge 7/7, wizard/preset và thao tác build/compare/export/cart; không tuyên bố toàn bộ 73 UC đã test chỉ từ build/API.
+
+
+### Cập nhật 04/12/2026 – Backlog thiếu chức năng code toàn dự án
+- Đã lập file đối chiếu tập trung `CON_THIEU_CODE_370_UC.md` tại thư mục gốc GearZone.
+- Kết luận theo bằng chứng hiện có: chưa xác nhận UC nào hoàn toàn chưa có code; còn 2 điểm cần đối chiếu nguyên văn UC trước khi xác định có phải thiếu chức năng: (1) tự động hoàn tiền PayOS khi hủy đơn online đã thanh toán; (2) tự động thu thập/chạy benchmark phần cứng trong UC 259–266 hay chỉ cần ghi nhận kết quả thủ công.
+- UC5 OTP Gmail SMTP là phương án nhóm chấp nhận, không tính thiếu SMS. Các thao tác UI Admin/Build PC còn chờ xác nhận được tách riêng, không ghi nhầm thành thiếu code.

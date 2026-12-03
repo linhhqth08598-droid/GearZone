@@ -232,3 +232,8 @@ Toàn bộ 85/85 UC đã làm xong và đã được chủ phần (Linh) test fu
 - Giữ nguyên ghi chú nghiệp vụ đã có: UC5 xác thực số điện thoại hiện dùng OTP gửi qua Gmail SMTP, chưa tích hợp SMS gateway; UC3 đăng xuất bằng hủy session, không xóa bản ghi SESSION trong user_verifications.
 - Nhật ký 85/85 đã test là kết quả thành viên ghi nhận trong MD; lần rà soát này không chạy lại độc lập toàn bộ 85 test case.
 - Kết quả tổng hợp và các mục còn cần nghiệm thu của nhóm: xem RA_SOAT_370_UC_2026-12-03.md.
+
+### Cập nhật 04/12/2026 – Backlog thiếu chức năng code toàn dự án
+- Đã lập file đối chiếu tập trung `CON_THIEU_CODE_370_UC.md` tại thư mục gốc GearZone.
+- Kết luận theo bằng chứng hiện có: chưa xác nhận UC nào hoàn toàn chưa có code; còn 2 điểm cần đối chiếu nguyên văn UC trước khi xác định có phải thiếu chức năng: (1) tự động hoàn tiền PayOS khi hủy đơn online đã thanh toán; (2) tự động thu thập/chạy benchmark phần cứng trong UC 259–266 hay chỉ cần ghi nhận kết quả thủ công.
+- UC5 OTP Gmail SMTP là phương án nhóm chấp nhận, không tính thiếu SMS. Các thao tác UI Admin/Build PC còn chờ xác nhận được tách riêng, không ghi nhầm thành thiếu code.
