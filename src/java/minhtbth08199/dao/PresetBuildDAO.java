@@ -25,6 +25,15 @@ public class PresetBuildDAO {
         public double totalPrice;
         public double budget;
         public int performanceScore;
+
+        // JSP/EL chỉ đọc được qua getter, không đọc trực tiếp trường public.
+        public int getBuildId() { return buildId; }
+        public String getName() { return name; }
+        public String getType() { return type; }
+        public Integer getProfileId() { return profileId; }
+        public double getTotalPrice() { return totalPrice; }
+        public double getBudget() { return budget; }
+        public int getPerformanceScore() { return performanceScore; }
     }
 
     public int insert(Connection con, String name, String type, Integer profileId, double budget, int score) throws SQLException {

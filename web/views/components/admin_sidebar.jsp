@@ -110,8 +110,15 @@
         </c:if>
         <c:if test="${isFull || perms.contains('INVENTORY_VIEW') || perms.contains('INVENTORY_MANAGE')}">
         <li class="nav-item">
-            <a class="nav-link ${fn:contains(currentURL, '/admin/inventory') ? 'active' : ''}" href="${pageContext.request.contextPath}/admin/inventory">
+            <a class="nav-link ${fn:contains(currentURL, '/admin/inventory') && !fn:contains(currentURL, '/admin/inventory-transactions') ? 'active' : ''}" href="${pageContext.request.contextPath}/admin/inventory">
                 <i class="fas fa-warehouse"></i><span>Tồn kho</span>
+            </a>
+        </li>
+        </c:if>
+        <c:if test="${isFull || perms.contains('INVENTORY_VIEW') || perms.contains('INVENTORY_MANAGE')}">
+        <li class="nav-item">
+            <a class="nav-link ${fn:contains(currentURL, '/admin/inventory-transactions') ? 'active' : ''}" href="${pageContext.request.contextPath}/admin/inventory-transactions">
+                <i class="fas fa-clock-rotate-left"></i><span>Lịch sử xuất nhập kho</span>
             </a>
         </li>
         </c:if>
@@ -160,6 +167,24 @@
             </a>
         </li>
         </c:if>
+        </c:if>
+        <c:if test="${isFull || perms.contains('PRODUCT_VIEW') || perms.contains('PRODUCT_MANAGE') || perms.contains('COMPAT_VIEW') || perms.contains('COMPAT_MANAGE')}">
+        <li class="nav-item"><span class="sb-group-label">Build PC (trang khách)</span></li>
+        <li class="nav-item">
+            <a class="nav-link" href="${pageContext.request.contextPath}/build-presets" target="_blank" rel="noopener">
+                <i class="fas fa-clipboard-list"></i><span>Cấu hình mẫu</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="${pageContext.request.contextPath}/recommend-pc" target="_blank" rel="noopener">
+                <i class="fas fa-wand-magic-sparkles"></i><span>Gợi ý cấu hình PC</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="${pageContext.request.contextPath}/build-pc" target="_blank" rel="noopener">
+                <i class="fas fa-screwdriver-wrench"></i><span>Build PC</span>
+            </a>
+        </li>
         </c:if>
         <c:if test="${isFull || perms.contains('CATALOG_VIEW') || perms.contains('CATALOG_MANAGE')}">
         <li class="nav-item"><span class="sb-group-label">Hệ thống</span></li>

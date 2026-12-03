@@ -37,6 +37,13 @@ public class PresetBuildService {
         public String tierName = "";
         public String headroom = "";
         public double perMillion;          // điểm hiệu năng trên mỗi triệu đồng
+
+        // JSP/EL chỉ đọc được qua getter, không đọc trực tiếp trường public.
+        public PresetBuildDAO.Row getRow() { return row; }
+        public List<BuildPartItem> getParts() { return parts; }
+        public String getTierName() { return tierName; }
+        public String getHeadroom() { return headroom; }
+        public double getPerMillion() { return perMillion; }
     }
 
     /** Sinh các cấu hình mẫu còn thiếu. Trả về số cấu hình mới tạo. */

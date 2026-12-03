@@ -56,6 +56,16 @@
                 </a>
             </li>
             <li class="nav-item">
+                <a class="nav-link ${fn:contains(currentURL, '/recommend-pc') ? 'active' : ''}" href="${sbCtx}/recommend-pc">
+                    <i class="fas fa-wand-magic-sparkles"></i><span>Gợi ý cấu hình PC</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link ${fn:contains(currentURL, '/build-presets') ? 'active' : ''}" href="${sbCtx}/build-presets">
+                    <i class="fas fa-clipboard-list"></i><span>Cấu hình mẫu</span>
+                </a>
+            </li>
+            <li class="nav-item">
                 <a class="nav-link ${fn:contains(currentURL, '/promotion') ? 'active' : ''}" href="${sbCtx}/promotion">
                     <i class="fas fa-percent"></i><span>Khuyến mãi</span>
                 </a>
