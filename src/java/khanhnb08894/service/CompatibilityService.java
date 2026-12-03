@@ -53,6 +53,7 @@ public class CompatibilityService {
                     if (raw.contains("MAIN") || raw.contains("BOARD")) return "main";
                     if (raw.contains("RAM")) return "ram";
                     if (raw.contains("VGA") || raw.contains("GPU") || raw.contains("GRAPH")) return "vga";
+                    if (raw.contains("HDD")) return "hdd";
                     if (raw.contains("SSD") || raw.contains("NVME") || raw.contains("STORAGE")) return "ssd";
                     if (raw.contains("PSU") || raw.contains("POWER")) return "psu";
                     if (raw.contains("CASE")) return "case";
@@ -86,6 +87,8 @@ public class CompatibilityService {
         int vgaId = parts.getOrDefault("vga", 0);
         int ssdId = parts.getOrDefault("ssd", 0);
         int hddId = parts.getOrDefault("hdd", 0);
+        int ssdQty = ssdId > 0 ? Math.max(1, parts.getOrDefault("ssdQty", 1)) : 0;
+        int hddQty = hddId > 0 ? Math.max(1, parts.getOrDefault("hddQty", 1)) : 0;
         int m2UsedCount = Math.max(0, parts.getOrDefault("m2Count", 0));
         int sataUsedCount = Math.max(0, parts.getOrDefault("sataCount", 0));
         int psuId = parts.getOrDefault("psu", 0);
@@ -217,7 +220,7 @@ public class CompatibilityService {
                     boolean isM2 = containsIgnoreCase(ssd.formFactor, "M.2") || containsIgnoreCase(ssd.storageType, "NVMe");
                     boolean isNvme = containsIgnoreCase(ssd.storageType, "NVMe") || containsIgnoreCase(ssd.iface, "NVMe");
                     if (isM2) {
-                        neededM2 = Math.max(1, neededM2);
+                        neededM2 += ssdQty;
                         if (main.m2SlotsCount <= 0) {
                             String msg = "Mainboard không có khe M.2 để lắp ổ cứng " + ssd.name + ".";
                             result.addError(msg);
@@ -232,20 +235,20 @@ public class CompatibilityService {
                             loggedReasons.add(msg);
                         }
                     } else if (containsIgnoreCase(ssd.iface, "SATA") || containsIgnoreCase(ssd.storageType, "SATA")) {
-                        neededSata = Math.max(1, neededSata);
+                        neededSata += ssdQty;
                     }
                 }
                 if (hdd != null) {
                     boolean hddIsM2 = containsIgnoreCase(hdd.formFactor, "M.2");
                     if (hddIsM2) {
-                        neededM2 += 1;
+                        neededM2 += hddQty;
                         if (main.m2SlotsCount < neededM2) {
                             String msg = "Số khe M.2 (" + neededM2 + ") vượt quá số khe M.2 của Mainboard (" + main.m2SlotsCount + " khe).";
                             result.addError(msg);
                             loggedReasons.add(msg);
                         }
                     } else {
-                        neededSata = Math.max(1, neededSata);
+                        neededSata += hddQty;
                     }
                 }
                 if (neededSata > 0 && main.sataPortsCount <= 0) {

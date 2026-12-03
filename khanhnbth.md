@@ -47,9 +47,9 @@
 
 ### Tuần 0 – Chuẩn bị (≈ 0,5 tuần)
 - [x] Import `GearZone.sql`, chạy được `DBConnect`, build NetBeans + Tomcat 10+.
-- [ ] Chốt với nhóm: session `loggedUser`, quy ước URL, layout, **chữ ký các hàm service dùng chung**.
-- [ ] Chuẩn bị dữ liệu mẫu: ít nhất 5–10 sản phẩm/loại linh kiện, có đủ cột `spec_*` để test tương thích.
-- [ ] Tạo nhánh Git `khanhnb08894`.
+- [x] Chốt với nhóm: session `loggedUser`, quy ước URL, layout, **chữ ký các hàm service dùng chung** (đã dùng thật trong code: Dũng, Linh, Minh gọi `InventoryService`, `CompatibilityService` của Khánh).
+- [x] Chuẩn bị dữ liệu mẫu: đã có 101 sản phẩm, 12 danh mục, đủ cột `spec_*` để test tương thích (đã kiểm thử ngày 01/12/2026).
+- [ ] Tạo nhánh Git `khanhnb08894` (rà 03/12/2026: repo hiện chỉ có nhánh `main`).
 
 ### Tuần 1 – Module A (phần 1): Danh mục & sản phẩm (≈ 30h)
 - [x] `CategoriesDAO`, `BrandsDAO`, `ProductSeriesDAO` + `CatalogService`: thêm danh mục, sửa tên, thêm thương hiệu và thêm dòng sản phẩm (`product_series`) (UC 19–22).
@@ -80,7 +80,8 @@
 - [x] Bổ sung ngày 30/11/2026 (Tương thích & Quy tắc PSU): chuyển quy tắc `SOCKET_MATCH` trùng lặp (`rule_id = 3`) sang `INACTIVE` (giữ `rule_id = 4` `ACTIVE`) trên `compatibility_rules`, thêm 4 quy tắc vào `psu_power_rules` (`0W -> 25%`, `250W -> 20%`, `450W -> 20%`, `700W -> 15%`), và test `CompatibilityService.checkBuild(...)` + `GET /gearzone/api/compatibility` (`HTTP 200`).
 
 ### Tuần 7 – Hoàn thiện (buffer)
-- [ ] Tích hợp với Minh/Dũng/Linh, test toàn bộ 114 UC, dọn code, chuẩn bị demo.
+- [x] Đã tích hợp với Minh/Dũng/Linh: `InventoryService`, `CompatibilityService`, `ProductService` được các bạn khác gọi trong code; đã kiểm thử tích hợp ngày 01/12/2026.
+- [ ] Còn lại: test lại thông số các loại linh kiện khác ngoài CPU sau khi sửa lỗi multipart, dọn code, chuẩn bị demo.
 - [x] Đã kiểm thử thực tế trên SQL Server `GearZone` (01/12/2026): tra cứu theo mã sản phẩm (`UC40` SKU `CPU-R7-9800X3D` -> `part_id=121`), lọc & sắp xếp `price_asc` (`101` sản phẩm), đọc danh sách game đang hoạt động (`4` game) & benchmark (`3` dòng), thêm/xóa dòng `product_series` thử nghiệm và dọn sạch sau test.
 
 ---
@@ -112,7 +113,30 @@
 
 
 ### Đối chiếu code thực tế ngày 03/12/2026
-- UC 22 (thêm dòng sản phẩm): đã có form `saveSeries` và danh sách `seriesList` trong `/admin/catalog?type=brand`. Cần test tay thêm một dòng sản phẩm và kiểm tra hiển thị.
-- UC 60–62 (tương thích ổ cứng): `CompatibilityService` đã đếm khe M.2 còn dùng và cổng SATA khi có nhiều ổ. Cần test với cấu hình nhiều SSD/HDD (vượt khe M.2, vượt cổng SATA) để xác nhận cảnh báo.
-- Các mục `[ ]` ở Tuần 0 (chốt quy ước nhóm, dữ liệu mẫu, nhánh Git) vẫn chưa được đánh dấu hoàn thành.
-- Mọi nội dung mới chỉ được xác minh bằng đọc code và biên dịch, chưa chạy giao diện.
+- UC 22 (thêm dòng sản phẩm): đã có form `saveSeries` (`catalog_brand.jsp`, `AdminCatalogServlet`, `CatalogService.saveSeries`) và danh sách `seriesList` trong `/admin/catalog?type=brand`. Phần DAO đã test ngày 01/12; riêng form trên giao diện (sửa ngày 02/12) cần test tay một lần.
+- UC 60–62 (tương thích ổ cứng): `CompatibilityService` đã đếm khe M.2 (`m2Count`) và cổng SATA (`sataCount`) khi có nhiều ổ. Cần test với cấu hình nhiều SSD/HDD (vượt khe M.2, vượt cổng SATA) để xác nhận cảnh báo.
+- Engine tương thích đã có các quy tắc `CASE_VGA_LENGTH`, `CASE_COOLER_HEIGHT`, `COOLER_SOCKET` (chiều dài VGA, chiều cao tản nhiệt, socket tản nhiệt) trong `CompatibilityService`.
+- Rà code ngày 03/12/2026: toàn bộ 18 servlet, 7 service và 16 JSP trong danh sách ở mục 1 đều có trong repo.
+- Việc còn lại: tạo nhánh Git riêng (repo hiện chỉ có `main`), test lại thông số các loại linh kiện ngoài CPU, dọn code, chuẩn bị demo.
+
+
+### Rà soát bổ sung ngày 03/12/2026 – Kiểm thử tích hợp cuối
+- Biên dịch lại toàn bộ 271 file Java bằng NetBeans Ant (clean dist): **BUILD SUCCESSFUL**, tạo dist/GearZone.war; thư mục build có 324 class.
+- Kiểm tra API đọc danh sách linh kiện theo 9 nhóm chính (CPU, Mainboard, RAM, VGA, SSD, PSU, Case, Cooler, Monitor): tất cả trả JSON hợp lệ và HTTP 200 (8–10 linh kiện/nhóm ở lần kiểm tra).
+- Đã rà mã nguồn syncSpecDisabled() ở products.jsp và product_form.jsp: input của nhóm thông số ẩn được disable để tránh vượt giới hạn 50 multipart parts của Tomcat.
+- Đã rà phần đếm khe M.2/SATA trong CompatibilityService và các rule Case/VGA, Case/Cooler, Cooler/CPU; **chưa đánh dấu test runtime UC 60–62** vì cần cấu hình nhiều ổ lưu trữ có chủ đích để kiểm tra cảnh báo.
+- Các mục còn cần thao tác tài khoản Admin trên trình duyệt: lưu form thêm dòng sản phẩm UC 22; sửa/lưu thông số cho từng loại linh kiện ngoài CPU; chạy ma trận cấu hình vượt khe M.2/SATA; dọn code và chuẩn bị demo. Chưa tạo branch riêng vì working tree đang có các thay đổi chung chưa commit; không tự ý chuyển nhánh làm ảnh hưởng phần việc của thành viên khác.
+
+
+### Cập nhật ngày 03/12/2026 – Hoàn thiện kiểm tra số lượng ổ lưu trữ và đối chiếu 370 UC
+- Sửa CompatibilityApiServlet để nhận ssdQty, hddQty, m2Count, sataCount.
+- Sửa CompatibilityService tính tổng khe M.2/cổng SATA theo số lượng SSD/HDD; trước đó logic Math.max(1, ...) chỉ ghi nhận tối đa một ổ SATA cho mỗi nhóm, có thể bỏ sót trường hợp nhiều ổ.
+- Sửa BuildApiServlet map category 5=SSD, 6=HDD, 10=Monitor; truyền số lượng RAM/SSD/HDD khi kiểm tra; mở rộng cảnh báo thiếu spec cho storage và monitor.
+- Sửa BuildPartsDAO.hasCompatibilitySpecs kiểm tra spec_storage cho SSD/HDD và spec_monitor cho màn hình; bổ sung nhận diện loại HDD trong hàm ánh xạ category.
+- Kiểm thử API sau khi khởi động lại Tomcat: Mainboard 4 khe M.2 + 5 SSD NVMe báo không tương thích; 4 SSD M.2 báo tương thích. Mainboard 4 cổng SATA + 3 SSD SATA + 3 HDD SATA báo cần 6 cổng; 1 SSD + 1 HDD báo tương thích.
+- Kiểm thử guest Build PC end-to-end: tạo build thử, thêm Mainboard + SSD + HDD, trạng thái tương thích/tồn kho đúng; tăng số lượng SSD gây vượt SATA thì state trả lỗi đúng. Đã gửi yêu cầu xóa mềm build thử.
+- Clean/dist thành công: 271 file Java, 324 class, WAR được tạo.
+- Còn cần test tay UC22 trên form admin (DB hiện có 0 dòng product_series) và thao tác cập nhật/lưu spec từng nhóm linh kiện ngoài CPU; chưa tự đánh dấu hoàn thành các bài test UI chưa chạy.
+- Đối chiếu workbook: Khánh được giao đúng 114/370 UC; effort theo ma trận là 244,6 giờ.
+- Kiểm thử bổ sung qua guest Build PC: Mainboard 4 khe M.2 + 5 SSD NVMe trả compatible=false với cảnh báo vượt khe; đã gửi yêu cầu xóa mềm cấu hình test.
+- Kiểm thử service UC22 bằng test harness: thêm dòng sản phẩm vào thương hiệu ACTIVE thành công, lần thêm trùng tên bị chặn đúng, sau đó xóa sạch dòng dữ liệu thử. Đã đọc thông số thành công cho cả 10 bảng spec_*; phần cập nhật/lưu từng loại qua form admin vẫn cần test UI.

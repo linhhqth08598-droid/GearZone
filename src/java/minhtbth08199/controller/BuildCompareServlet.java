@@ -24,12 +24,6 @@ public class BuildCompareServlet extends HttpServlet {
         HttpSession session = request.getSession();
         String ctx = request.getContextPath();
         Users user = (Users) session.getAttribute("loggedUser");
-        if (user == null) {
-            String url = request.getRequestURI() + (request.getQueryString() != null ? "?" + request.getQueryString() : "");
-            session.setAttribute("redirectAfterLogin", url);
-            response.sendRedirect(ctx + "/auth?action=login");
-            return;
-        }
 
         Set<Integer> ids = new LinkedHashSet<>();
         String[] raw = request.getParameterValues("id");
@@ -38,13 +32,56 @@ public class BuildCompareServlet extends HttpServlet {
                 try { ids.add(Integer.parseInt(s.trim())); } catch (NumberFormatException ignored) { }
             }
         }
-        try {
-            request.setAttribute("cmp", service.compare(user.getUserId(), new ArrayList<>(ids)));
-        } catch (IllegalArgumentException e) {
-            session.setAttribute("error", e.getMessage());
-            response.sendRedirect(ctx + "/user/saved-builds");
+
+        // Với khách: chỉ chấp nhận ID cấu hình khách sở hữu qua cookie HMAC hoặc session hiện tại.
+        Set<Integer> guestIds = new LinkedHashSet<>();
+        if (user == null) {
+            guestIds.addAll(fourSome.util.GuestData.signedIds(request, fourSome.util.GuestData.BUILDS));
+            Object fromSession = session.getAttribute("guestBuildIds");
+            if (fromSession instanceof java.util.Collection<?>) {
+                for (Object value : (java.util.Collection<?>) fromSession) {
+                    if (value instanceof Integer) guestIds.add((Integer) value);
+                }
+            }
+            if (!guestIds.containsAll(ids)) {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN, "Cấu hình khách không hợp lệ.");
+                return;
+            }
+        }
+
+        // Truy cập trực tiếp từ menu: hiển thị danh sách để người dùng chọn 2-3 cấu hình.
+        // Không gọi compare() với danh sách rỗng rồi đẩy nhầm về Saved Builds.
+        if (ids.isEmpty()) {
+            if (user == null) {
+                request.setAttribute("buildHistoryList",
+                        new linhhqth08598.dao.GuestDataDAO().buildHistory(new ArrayList<>(guestIds)));
+                request.setAttribute("guestMode", true);
+            } else {
+                request.setAttribute("buildHistoryList",
+                        new linhhqth08598.dao.UserWishlistsDAO().getPcBuildHistory(user.getUserId()));
+            }
+            request.setAttribute("compareMode", true);
+            request.getRequestDispatcher("/views/minhtbth08199/user/saved_builds.jsp").forward(request, response);
             return;
         }
-        request.getRequestDispatcher("/views/minhtbth08199/user/compare_builds.jsp").forward(request, response);
+
+        try {
+            minhtbth08199.service.BuildCompareService.Result result = user == null
+                    ? service.compareGuest(new ArrayList<>(ids))
+                    : service.compare(user.getUserId(), new ArrayList<>(ids));
+            request.setAttribute("cmp", result);
+            request.getRequestDispatcher("/views/minhtbth08199/user/compare_builds.jsp").forward(request, response);
+        } catch (IllegalArgumentException e) {
+            request.setAttribute("error", e.getMessage());
+            if (user == null) {
+                request.setAttribute("buildHistoryList",
+                        new linhhqth08598.dao.GuestDataDAO().buildHistory(new ArrayList<>(guestIds)));
+                request.setAttribute("guestMode", true);
+            } else {
+                request.setAttribute("buildHistoryList",
+                        new linhhqth08598.dao.UserWishlistsDAO().getPcBuildHistory(user.getUserId()));
+            }
+            request.getRequestDispatcher("/views/minhtbth08199/user/saved_builds.jsp").forward(request, response);
+        }
     }
 }

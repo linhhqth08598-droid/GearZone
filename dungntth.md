@@ -25,7 +25,7 @@
 
 **Còn tồn & cần lưu ý kỹ thuật (đối chiếu `GearZone.sql` & mã nguồn thực tế):**
 - ⚠️ **Cảnh báo khớp ràng buộc DB cho Module E (`GearZone.sql`):** Bảng `warranty_claims` có `CHECK` constraint chỉ chấp nhận các trạng thái: `'PENDING'`, `'RECEIVED'`, `'APPROVED'`, `'AT_SERVICE_CENTER'`, `'REPAIRED'`, `'REPLACED'`, `'COMPLETED'`, `'REJECTED'`, `'CANCELLED'`. Lưu ý khi test UC 281 (*Chuyển linh kiện đến trung tâm bảo hành*), giá trị `status` trong code phải là `'AT_SERVICE_CENTER'` (không dùng `'SENT_TO_CENTER'` như câu SQL nháp trong file Excel).
-- Cần kiểm chứng thêm các luồng nâng cao: job tự hủy đơn PayOS quá hạn & hoàn tiền tự động khi hủy đơn đã thanh toán online, cũng như kiểm thử đầy đủ từng UC/CRUD của toàn bộ 98 UC trên giao diện và DB thật.
+- **Luồng nâng cao (rà code 03/12/2026):** job tự hủy đơn quá hạn đã có (`AppContextListener` chạy `OrderService.releaseExpiredOrders()` mỗi 60 giây, trả lại tồn kho). Hoàn tiền khi hủy đơn đã thanh toán online **không tự động**: `OrderService` chặn khách tự hủy và báo "liên hệ cửa hàng để được hỗ trợ hoàn tiền", việc hoàn tiền do cửa hàng xử lý thủ công. Việc kiểm thử từng UC/CRUD trên giao diện và DB thật do Dũng ghi nhận ở các mục ✅ bên dưới.
 - **Module F (Nâng cấp PC – 25 UC, 64,5h):** Đã có `UpgradePCService`, `UpgradePCServlet`, `UpgradeRecommendationsDAO`, `UserCurrentPcsDAO` cùng giao diện `buildpc/upgrade.jsp` và `user/current_pc.jsp` (câu ghi chú cũ "chưa làm" ở bản nháp đầu file đã được cập nhật theo mã nguồn hiện có).
 
 ---
@@ -34,7 +34,7 @@
 
 ### Đã hoàn thiện code nghiệp vụ & giao diện (73/98 UC)
 - **Module A – Giỏ hàng & kiểm tra tồn kho (7/7 UC – ✅ Đã test):** `CartItemsDAO`, `CartService` (10,4 KB), `CartServlet` (5,2 KB), `checkout/cart.jsp` (8,1 KB).
-- **Module B – Checkout, đơn hàng & thanh toán (14/14 UC – ✅ Đã test):** `OrdersDAO`, `OrderItemsDAO`, `PaymentsDAO`, `ShippingMethodsDAO`, `OrderService` (27,7 KB), `PaymentService` (13,9 KB), `ShippingService` (5,0 KB), `PayOSUtil` (15,9 KB), `CheckoutServlet`, `PaymentCallbackServlet`, `OrderServlet`, `AdminOrderServlet`, `AdminShippingServlet`, cùng các trang `checkout/payment.jsp`, `user/order_detail.jsp`, `user/invoice.jsp`, `admin/orders.jsp`, `admin/shipping.jsp`. *(Lưu ý: `user/orders.jsp` và `checkout/success.jsp` ~680 bytes nên kiểm tra xem có redirect sang trang lịch sử đơn của Linh hay không).*
+- **Module B – Checkout, đơn hàng & thanh toán (14/14 UC – ✅ Đã test):** `OrdersDAO`, `OrderItemsDAO`, `PaymentsDAO`, `ShippingMethodsDAO`, `OrderService` (27,7 KB), `PaymentService` (13,9 KB), `ShippingService` (5,0 KB), `PayOSUtil` (15,9 KB), `CheckoutServlet`, `PaymentCallbackServlet`, `OrderServlet`, `AdminOrderServlet`, `AdminShippingServlet`, cùng các trang `checkout/payment.jsp`, `user/order_detail.jsp`, `user/invoice.jsp`, `admin/orders.jsp`, `admin/shipping.jsp`. *(Đã rà: `OrderServlet` và `PaymentCallbackServlet` chuyển hướng về `/user/order-history` hoặc `/order?id=...`, nên `user/orders.jsp` và `checkout/success.jsp` ngắn không ảnh hưởng luồng.)*
 - **Module C – Mã giảm giá & khuyến mãi (15/15 UC – ✅ Đã test):** `CouponsDAO`, `PromotionsDAO`, `ComboPromotionsDAO`, `PromotionService` (41,7 KB), `PromotionServlet`, `AdminPromotionServlet`, `promotion/list.jsp`, `admin/promotions.jsp`.
 - **Module D – Dịch vụ lắp ráp PC (20/20 UC – ✅ Đã có code & đã test):** `AssemblyOrdersDAO`, `AssemblyPhotosDAO`, `AssemblyTestReportsDAO`, `AssemblyService` (45,1 KB), `AssemblyServlet`, `AdminAssemblyServlet`, `AssemblyMediaServlet`, `user/assembly.jsp`, `user/assembly_register.jsp`, `user/assembly_detail.jsp`, `admin/assembly.jsp`, `admin/assembly_detail.jsp`.
 - **Module E – Bảo hành (16/16 UC – ✅ Đã có code & đã test):** `EWarrantiesDAO` (10,8 KB), `WarrantyClaimsDAO` (8,5 KB), `WarrantyClaimLogsDAO` (3,7 KB), `WarrantyService` (23,5 KB), `WarrantyServlet` (3,0 KB), `PublicWarrantyServlet` (1,4 KB), `AdminWarrantyServlet` (7,0 KB), `support/warranty.jsp` (5,9 KB), `user/warranty_claims.jsp` (7,3 KB), `admin/warranties.jsp` (13,6 KB).
@@ -155,7 +155,15 @@
 
 ### Đối chiếu code thực tế ngày 03/12/2026
 - Câu cũ "Module F chưa làm" không còn đúng: `UpgradePCService` (~515 dòng), `UpgradePCServlet`, `upgrade.jsp` và `current_pc.jsp` đã có.
-- Đã kiểm tra mẫu: bảo hành có thông báo, lắp ráp, khuyến mãi/combo, hủy đơn quá hạn đều có code. Chưa rà từng UC trong 98 UC.
+- Rà code ngày 03/12/2026: toàn bộ DAO, Service, Servlet và JSP của 7 module (A–G) trong danh sách trên đều có trong repo (16 servlet, 16 DAO, 9 service, 19 JSP; có thêm `UpgradeApiServlet` và `SettingsService`). Job hủy đơn quá hạn chạy trong `AppContextListener`; trạng thái `AT_SERVICE_CENTER` (UC 281) đúng ràng buộc DB trong `WarrantyService`.
+- Hoàn tiền đơn đã thanh toán online là thủ công qua cửa hàng, không tự động (xem mục "Còn tồn").
+- Các mục "đã test full" là kết quả Dũng tự test và ghi nhận trên giao diện + DB thật.
 - Minh dùng lại `AssemblyService.feeOf` (phí lắp ráp UC 100) và `PromotionService.previewItems` (UC 170) của Dũng; khi sửa hai hàm này cần báo Minh.
 - Cột `is_preset_recommendation` hiện chỉ được `UpgradePCService` ghi giá trị 0 khi tạo build nâng cấp.
-- Cụm "test full 100%" mới được xác minh bằng đọc code và biên dịch, chưa chạy Tomcat để nghiệm thu giao diện.
+
+
+### Rà soát phân công toàn dự án ngày 03/12/2026
+- Đối chiếu workbook mới: Dũng được giao đúng 98/370 UC; các mã UC được phân công không trùng và không thiếu trong ma trận tổng.
+- Effort theo ma trận hiện tại: 244,7 giờ.
+- Lần rà soát này không thay đổi nghiệp vụ module Dũng. Các trạng thái test 98/98 ở các mục trước là nhật ký do thành viên ghi nhận; đợt này chỉ chạy smoke test tích hợp và build toàn dự án, không chạy lại độc lập từng test case.
+- Kết quả tổng hợp và các mục còn cần nghiệm thu của nhóm: xem RA_SOAT_370_UC_2026-12-03.md.

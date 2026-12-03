@@ -149,14 +149,18 @@ public class BuildApiServlet extends HttpServlet {
             categoryTotals.merge(item.getCategoryId(), item.getUnitPrice() * item.getQuantity(), Double::sum);
             String key = switch (item.getCategoryId()) {
                 case 1 -> "cpu"; case 2 -> "main"; case 3 -> "ram"; case 4 -> "vga";
-                case 7 -> "psu"; case 8 -> "case"; case 9 -> "cooler"; default -> null;
+                case 5 -> "ssd"; case 6 -> "hdd"; case 7 -> "psu"; case 8 -> "case";
+                case 9 -> "cooler"; case 10 -> "monitor"; default -> null;
             };
             if (key != null) ids.put(key, item.getPartId());
+            if (item.getCategoryId() == 3) ids.put("ramQty", item.getQuantity());
+            if (item.getCategoryId() == 5) ids.put("ssdQty", item.getQuantity());
+            if (item.getCategoryId() == 6) ids.put("hddQty", item.getQuantity());
         }
         CompatibilityResult result = compatibility.checkBuild(ids);
         for (BuildPartItem item : selectedParts) {
             int category = item.getCategoryId();
-            if ((category == 1 || category == 2 || category == 3 || category == 4 || category == 7 || category == 8 || category == 9)
+            if ((category == 1 || category == 2 || category == 3 || category == 4 || category == 5 || category == 6 || category == 7 || category == 8 || category == 9 || category == 10)
                     && !catalog.hasCompatibilitySpecs(category, item.getPartId())) {
                 result.addWarning("Thiếu dữ liệu kỹ thuật của " + item.getPartName() + "; chưa thể xác nhận đầy đủ tính tương thích.");
             }

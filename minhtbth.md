@@ -9,7 +9,19 @@
 
 ---
 
-## 1. Hiện trạng code (cập nhật 25/11/2026)
+## 1. Hiện trạng code (cập nhật 03/12/2026 theo rà soát code)
+
+### Bổ sung từ 25/11 đến 03/12 (đã có trong code)
+- **Cấu hình mẫu `/build-presets`** (`PresetBuildServlet`, `PresetBuildService`, `PresetBuildDAO`, `preset_builds.jsp`): 44 thẻ mẫu, lọc theo nhu cầu, ngân sách, "Theo game" và "Dễ nâng cấp"; khách chưa đăng nhập bấm "Dùng cấu hình này" thì sao chép sang `/build-pc?buildId=...`. Đã sửa lỗi đen màn do EL không đọc được field public (thêm getter cho `PresetBuildService.View` và `Row`). Đã chạy thử bằng HTTP như khách: các bộ lọc, tham số rác và nút "Dùng cấu hình này" đều trả HTTP 200 (chưa mở bằng trình duyệt thật).
+- **So sánh cấu hình** (`BuildCompareServlet`, `BuildCompareService`, `compare_builds.jsp`, `/user/compare-builds`), có dùng dữ liệu benchmark.
+- **Xuất cấu hình ra CSV** (`BuildExportServlet`).
+- **Sidebar:** user có thêm "Gợi ý cấu hình PC" (`/recommend-pc`) và "Cấu hình mẫu" (`/build-presets`); admin có nhóm "Build PC (trang khách)" gồm Cấu hình mẫu, Gợi ý cấu hình PC, Build PC, cùng mục "Lịch sử xuất nhập kho".
+- **Phí lắp ráp và khuyến mãi** được tính trong `BuildPCService` (dùng `AssemblyService.feeOf` và `PromotionService.previewItems` của Dũng).
+- **Gợi ý nhiều phương án** (`RecommendPCService`, `RecommendationOption`): có các chế độ tiết kiệm/cân bằng, cờ vượt ngân sách và dùng điểm benchmark.
+- **Tìm linh kiện thay thế** (`findReplacementCandidates`: rẻ hơn hoặc hiệu năng cao hơn, còn hàng) và API thay thế trong `BuildApiServlet`.
+- Các trang `saved_builds.jsp`, `public_view.jsp`, `current_pc.jsp`, `upgrade.jsp` đã có nội dung (5–9 KB mỗi trang), không còn là trang khung.
+
+### Hiện trạng cũ (25/11/2026), vẫn đúng ở các phần chưa nêu ở trên
 
 ### Đã triển khai theo code hiện có
 - Build PC theo luồng Controller → Service → DAO: tạo cấu hình, chọn/thay/xóa linh kiện, cập nhật số lượng RAM và tính lại giá phía server; có modal tìm linh kiện cho 11 nhóm và nút **Bỏ vào giỏ hàng**.
@@ -22,9 +34,9 @@
 
 ### Còn thiếu hoặc mới làm một phần
 - Tương thích tự động hiện mới kiểm tra socket CPU/Mainboard, DDR RAM/Mainboard và công suất PSU cơ bản. Chưa kiểm tra kích thước Case/VGA, chiều cao tản nhiệt, socket/tản nhiệt, chuẩn NVMe/M.2 hay đầu nối nguồn. Build cho phép giữ lựa chọn không tương thích và hiển thị cảnh báo; trạng thái `is_compatible` được lưu lại.
-- Gợi ý là một cấu hình theo quy tắc ngân sách và tồn kho; chưa dùng `game_fps_benchmarks`, chưa đưa ra 2–3 phương án, không có so sánh hiệu năng/FPS thực nghiệm. Nhãn cấu hình game không phải cam kết FPS.
-- `saved_builds.jsp`, `current_pc.jsp`, `upgrade.jsp`, `public_view.jsp` hiện vẫn là trang khung. DAO/token/servlet chia sẻ mới là nền, chưa có trải nghiệm hoàn chỉnh để lưu lịch sử, xem cấu hình chia sẻ hay nâng cấp.
-- Chưa thấy hoàn thiện sao chép/xuất danh sách, kiểm tra tồn kho cả cấu hình, phí lắp ráp, biểu đồ/phân tích ngân sách, thay thế linh kiện theo UC và áp khuyến mãi vào tổng build.
+- Gợi ý theo quy tắc ngân sách và tồn kho, có nhiều phương án (tiết kiệm/cân bằng), có dùng điểm benchmark; chưa có so sánh FPS thực nghiệm đầy đủ theo `game_fps_benchmarks` cho mọi phương án. Nhãn cấu hình game không phải cam kết FPS.
+- `saved_builds.jsp`, `current_pc.jsp`, `upgrade.jsp`, `public_view.jsp` đã có nội dung (không còn là trang khung); luồng lưu/xem/chia sẻ/nâng cấp đã có code, cần nghiệm thu trên giao diện.
+- Đã có xuất CSV, phí lắp ráp, áp khuyến mãi vào tổng build và thay thế linh kiện. Vẫn chưa xác minh: kiểm tra tồn kho cả cấu hình và biểu đồ/phân tích phân bổ ngân sách.
 - Tình trạng biên dịch gần nhất trước các chỉnh sửa đang làm: đã từng biên dịch Java bằng JDK 21. Chưa xác nhận Clean and Build sau các thay đổi ngày 25/11 và chưa chạy kiểm thử end-to-end cho toàn bộ UC.
 
 **Cách đọc trạng thái bên dưới:** `[x]` đã có chức năng trong code; `[~]` có một phần/nền nhưng còn thiếu yêu cầu; `[ ]` chưa triển khai hoặc chưa xác minh. Đây là đánh giá mã nguồn, không đồng nghĩa đã nghiệm thu đủ 73 UC.
@@ -67,8 +79,8 @@
 ### Tuần 3 – Module A (phần 3): Đề xuất tự động, lưu & xuất (≈ 38h)
 - [x] Có thuật toán gợi ý linh kiện theo ngân sách/tồn kho; có token và servlet nền để đọc build chia sẻ; thêm cấu hình vào giỏ đã nối.
 - [~] Tạo cấu hình gợi ý và chuyển sang Build PC hoạt động theo code; chưa có thay thế tương thích toàn diện.
-- [ ] `saved_builds.jsp`, `current_pc.jsp`, `upgrade.jsp`, `public_view.jsp` còn trang khung; thiếu UI lịch sử/chia sẻ hoàn chỉnh và sao chép cấu hình.
-- [ ] Xuất danh sách, kiểm kê toàn build và tính phí lắp ráp chưa hoàn tất.
+- [~] Đã có `saved_builds.jsp`, `current_pc.jsp`, `upgrade.jsp`, `public_view.jsp`, `compare_builds.jsp` với nội dung thật; UI lịch sử/chia sẻ/sao chép cần nghiệm thu trên giao diện.
+- [~] Đã có xuất CSV (`BuildExportServlet`) và tính phí lắp ráp; kiểm kê tồn kho toàn build chưa xác minh.
 
 ### Tuần 4 – Module B: Nhu cầu người dùng (39,1h)
 - [x] Form tổng quát có mục đích, ngân sách, độ phân giải, FPS/Hz, RAM, ưu tiên và RGB; dữ liệu nhu cầu được lưu.
@@ -79,11 +91,11 @@
 ### Tuần 5 – Module C: Đề xuất cấu hình (42,5h)
 - [x] Có gợi ý cấu hình tổng quát theo ngân sách và có gợi ý nhanh theo game (nối bảng `games` / `/admin/game` + mốc 15–30 triệu); chọn linh kiện đang có trong kho GearZone.
 - [x] Form gợi ý giữ dung lượng RAM đã chọn và tìm màn hình theo Hz mục tiêu khi kho có sản phẩm phù hợp.
-- [~] Có điều chỉnh ưu tiên CPU/GPU theo game và lọc tương thích cơ bản; chưa dùng `game_fps_benchmarks`.
-- [ ] Chưa có 2–3 phương án, so sánh hiệu năng/FPS, nâng cấp tương lai và đề xuất thay thế giảm giá/tăng hiệu năng.
+- [~] Có điều chỉnh ưu tiên CPU/GPU theo game, lọc tương thích cơ bản, nhiều phương án (tiết kiệm/cân bằng) và dùng điểm benchmark; so sánh trước/sau và gợi ý thay thế rẻ hơn/mạnh hơn đã có code (`findReplacementCandidates`, `BuildCompareService`).
+- [ ] Chưa có đề xuất nâng cấp tương lai đầy đủ và so sánh FPS thực nghiệm cho mọi phương án.
 
 ### Tuần 6 – Module D: Ngân sách & thay thế (29,7h)
-- [ ] Chưa triển khai đầy đủ so sánh phân khúc, biểu đồ phân bổ, cảnh báo ngân sách và thay thế linh kiện UC 157, 161–170, 179.
+- [~] Đã có cảnh báo vượt ngân sách (`overBudget`), phí lắp ráp, áp khuyến mãi vào tổng và thay thế linh kiện (UC 161–170 một phần). Chưa có biểu đồ phân bổ ngân sách và so sánh phân khúc đầy đủ; UC 157, 179 cần rà lại.
 
 ### Tuần 7 – Hoàn thiện (buffer)
 - [~] Có tích hợp một phần với `CompatibilityService` và `CartService`.
@@ -386,3 +398,26 @@ Các mục "Còn thiếu" và "Chưa có" ở phần 1 và 3 là trạng thái c
 - Biên dịch sạch 271 file Java (`JAVAC_EXIT=0`). Chưa test trên trình duyệt: cần mở `/build-presets` lần đầu (mẫu hiện sau vài giây), lọc, rồi bấm "Dùng cấu hình này".
 - Lưu ý: các mẫu có `user_id = NULL` nên có thể xuất hiện trong báo cáo đếm `pc_builds`; lọc thêm `is_preset_recommendation = 0` nếu cần số liệu cấu hình người dùng.
 - Cập nhật trạng thái: UC 120–122, 125, 126 đã có code (trước đó ghi là còn hạn chế).
+
+
+### Rà soát & hoàn thiện bổ sung ngày 03/12/2026 – Wizard, debounce và kiểm thử triển khai
+- Bổ sung wizard 3 bước cho form Nhờ gợi ý (recommend.jsp): (1) mục đích/ngân sách/game; (2) độ phân giải/FPS/RAM/SSD; (3) mức đồ họa/phong cách/ưu tiên/RGB. Có nút Quay lại/Tiếp theo, thanh tiến độ và validate trường bắt buộc theo bước.
+- Bổ sung debounce 300 ms cho tìm kiếm linh kiện ở modal Build PC; thêm request sequence guard để kết quả trả về chậm không ghi đè danh sách mới hơn.
+- UC 179 – Ngân sách nâng cấp: đã có trường upgradeBudget/historyUpgradeBudget trong current_pc.jsp, xử lý lưu ở UpgradePCServlet và dùng trong UpgradePCService; phần này do luồng Nâng cấp PC của Dũng triển khai dùng chung, không tạo thêm trường trùng.
+- Build NetBeans clean dist: **BUILD SUCCESSFUL**, biên dịch 271 file Java, tạo dist/GearZone.war (324 class trong build output).
+- Smoke test Tomcat: /gearzone/, /build-pc, /recommend-pc, /build-presets, /user/compare-builds, /user/saved-builds đều trả HTTP 200; 9 API /api/build/parts?categoryId=... trả JSON với danh sách linh kiện. Bốn bộ lọc cấu hình mẫu (BY_NEED, BY_BUDGET, BY_GAME, UPGRADABLE) và tham số type rác đều trả HTTP 200.
+- Kiểm tra cú pháp JavaScript wizard bằng node --check: exit 0; response JSP có markup wizard và 11 nhóm trường data-wizard-step.
+- Chưa nghiệm thu thao tác thật trên trình duyệt cho toàn bộ 73 UC; chưa POST tạo bản sao cấu hình mẫu hoặc chạy hết các nhánh Build PC có ghi DB. Cần tiếp tục kiểm thử với phiên người dùng thực và dữ liệu test được dọn đúng quy trình trước khi chốt demo. Chưa tạo branch riêng do Git đang có thay đổi chưa commit của cả nhóm; giữ nguyên branch main và không reset/stage/commit thay người dùng.
+
+
+### Cập nhật ngày 03/12/2026 – Tích hợp tương thích SSD/HDD vào trạng thái Build PC và đối chiếu 370 UC
+- BuildApiServlet.stateJson() hiện ánh xạ category 5=SSD, 6=HDD, 10=Monitor; truyền số lượng RAM/SSD/HDD sang CompatibilityService, thay vì chỉ kiểm tra CPU/Mainboard/RAM/VGA/PSU/Case/Cooler.
+- Mở rộng cảnh báo thiếu dữ liệu spec cho SSD/HDD/Monitor. Phần kiểm tra chi tiết số khe M.2 và cổng SATA được thực hiện trong CompatibilityService của Khánh.
+- Guest Build PC end-to-end đã được kiểm tra: tạo cấu hình thử, thêm Mainboard + SSD + HDD, đọc state tương thích và tồn kho; tăng số lượng ổ gây vượt số cổng SATA thì state báo lỗi đúng. Đã gửi yêu cầu xóa mềm cấu hình thử.
+- Các route /build-pc, /recommend-pc, /build-presets, /user/compare-builds, /user/saved-builds và các route khách chính đều trả HTTP 200 sau clean/dist và khởi động lại Tomcat.
+- Đối chiếu workbook: Minh được giao đúng 73/370 UC; effort theo ma trận là 244,7 giờ.
+- Còn cần nghiệm thu bằng thao tác trình duyệt: wizard, lọc và sao chép preset, tạo/sửa/xóa build, lưu cấu hình, compare, upgrade, export và thêm build vào cart. HTTP 200 không thay thế kiểm thử hành vi.
+- Kết quả tổng hợp và các mục còn cần nghiệm thu của nhóm: xem RA_SOAT_370_UC_2026-12-03.md.
+- Kiểm thử bổ sung qua guest Build PC: Mainboard 4 khe M.2 + 5 SSD NVMe trả compatible=false với cảnh báo vượt khe; đã gửi yêu cầu xóa mềm cấu hình test.
+- Guest preset E2E: đọc form cấu hình mẫu (preset ID 179), POST sao chép thành build riêng, trang /build-pc trả HTTP 200, API state có 7 linh kiện, compatible=true và inventoryReady=true; đã gửi yêu cầu xóa mềm build test.
+- Guest compare E2E: tạo hai cấu hình nháp trong cùng guest session, gọi /user/compare-builds?id=...&id=..., nhận HTTP 200 và bảng so sánh; đã gửi yêu cầu xóa mềm cả hai build thử.

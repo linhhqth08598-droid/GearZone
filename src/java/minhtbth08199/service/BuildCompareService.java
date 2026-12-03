@@ -69,8 +69,18 @@ public class BuildCompareService {
         public int getScoreGap() { return scoreGap; }
     }
 
-    /** @throws IllegalArgumentException nếu số lượng sai hoặc cấu hình không thuộc người dùng. */
+    /** So sánh cấu hình thuộc tài khoản đã đăng nhập. */
     public Result compare(int userId, List<Integer> ids) {
+        return compareInternal(userId, false, ids);
+    }
+
+    /** So sánh cấu hình khách vãng lai; chỉ gọi sau khi servlet xác thực ID từ cookie HMAC/session. */
+    public Result compareGuest(List<Integer> ids) {
+        return compareInternal(null, true, ids);
+    }
+
+    /** @throws IllegalArgumentException nếu số lượng sai hoặc cấu hình không thuộc chủ sở hữu tương ứng. */
+    private Result compareInternal(Integer userId, boolean guest, List<Integer> ids) {
         if (ids == null || ids.size() < MIN_BUILDS || ids.size() > MAX_BUILDS) {
             throw new IllegalArgumentException("Vui lòng chọn từ 2 đến 3 cấu hình để so sánh");
         }
@@ -79,9 +89,11 @@ public class BuildCompareService {
 
         for (int id : ids) {
             PcBuilds b = builds.findById(id);
-            if (b == null || b.getUserId() == null || b.getUserId() != userId
-                    || !("SAVED".equals(b.getStatus()) || "DRAFT".equals(b.getStatus()))) {
-                throw new IllegalArgumentException("Cấu hình #" + id + " không tồn tại hoặc không thuộc tài khoản của bạn");
+            boolean ownerMismatch = b == null || (guest
+                    ? b.getUserId() != null
+                    : b.getUserId() == null || !b.getUserId().equals(userId));
+            if (ownerMismatch || !("SAVED".equals(b.getStatus()) || "DRAFT".equals(b.getStatus()))) {
+                throw new IllegalArgumentException("Cấu hình #" + id + " không tồn tại hoặc không thuộc phạm vi được phép so sánh");
             }
             Column c = new Column();
             c.buildId = id;
@@ -159,32 +171,62 @@ public class BuildCompareService {
         } catch (Exception e) { e.printStackTrace(); }
     }
 
-    /** FPS trung bình theo card đồ họa của từng cấu hình (game_fps_benchmarks). */
+    /** FPS trung bình theo card đồ họa của từng cấu hình (game_fps_benchmarks).
+     * Gộp VGA ID vào một câu IN để không phải chạy lại cùng một SQL cho từng cấu hình. */
     private void loadFps(Result result, List<Integer> vgaPartIds) {
         int n = vgaPartIds.size();
         Map<String, String[]> rows = new LinkedHashMap<>();
-        String sql = "SELECT g.game_name, b.resolution, b.graphics_preset, b.avg_fps "
-                + "FROM game_fps_benchmarks b JOIN games g ON g.game_id = b.game_id "
-                + "WHERE b.vga_part_id = ? AND ISNULL(b.status, 'ACTIVE') = 'ACTIVE' "
-                + "ORDER BY g.game_name, b.resolution, b.graphics_preset";
-        try (Connection con = DBConnect.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
-            for (int i = 0; i < n; i++) {
-                if (vgaPartIds.get(i) <= 0) continue;
-                ps.setInt(1, vgaPartIds.get(i));
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        String key = rs.getString(1) + " · " + rs.getString(2) + " · " + rs.getString(3);
-                        rows.computeIfAbsent(key, k -> new String[n])[i] = String.format("%.0f", rs.getDouble(4));
+        Map<Integer, List<Integer>> columnsByVga = new LinkedHashMap<>();
+        for (int i = 0; i < n; i++) {
+            int vgaId = vgaPartIds.get(i);
+            if (vgaId > 0) {
+                columnsByVga.computeIfAbsent(vgaId, key -> new ArrayList<>()).add(i);
+            }
+        }
+        if (columnsByVga.isEmpty()) {
+            return;
+        }
+
+        StringBuilder sql = new StringBuilder(
+                "SELECT b.vga_part_id, g.game_name, b.resolution, b.graphics_preset, b.avg_fps "
+              + "FROM game_fps_benchmarks b JOIN games g ON g.game_id = b.game_id "
+              + "WHERE ISNULL(b.status, 'ACTIVE') = 'ACTIVE' AND b.vga_part_id IN (");
+        for (int i = 0; i < columnsByVga.size(); i++) {
+            if (i > 0) sql.append(',');
+            sql.append('?');
+        }
+        sql.append(") ORDER BY g.game_name, b.resolution, b.graphics_preset");
+
+        try (Connection con = DBConnect.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql.toString())) {
+            int parameter = 1;
+            for (Integer vgaId : columnsByVga.keySet()) {
+                ps.setInt(parameter++, vgaId);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int vgaId = rs.getInt("vga_part_id");
+                    String key = rs.getString("game_name") + " · "
+                            + rs.getString("resolution") + " · " + rs.getString("graphics_preset");
+                    String fps = String.format("%.0f", rs.getDouble("avg_fps"));
+                    String[] values = rows.computeIfAbsent(key, ignored -> new String[n]);
+                    for (Integer columnIndex : columnsByVga.getOrDefault(vgaId, java.util.Collections.emptyList())) {
+                        values[columnIndex] = fps;
                     }
                 }
             }
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
         int count = 0;
-        for (Map.Entry<String, String[]> e : rows.entrySet()) {
+        for (Map.Entry<String, String[]> entry : rows.entrySet()) {
             if (count++ >= 30) break;
             List<String> line = new ArrayList<>();
-            line.add(e.getKey());
-            for (String v : e.getValue()) line.add(v == null ? "—" : v);
+            line.add(entry.getKey());
+            for (String value : entry.getValue()) {
+                line.add(value == null ? "—" : value);
+            }
             result.fpsRows.add(line);
         }
     }

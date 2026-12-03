@@ -137,8 +137,8 @@ public class BuildPartsDAO {
     public boolean hasCompatibilitySpecs(int categoryId, int partId) {
         String table = switch (categoryId) {
             case 1 -> "spec_cpu"; case 2 -> "spec_mainboard"; case 3 -> "spec_ram";
-            case 4 -> "spec_vga"; case 7 -> "spec_psu"; case 8 -> "spec_case";
-            case 9 -> "spec_cooler"; default -> null;
+            case 4 -> "spec_vga"; case 5, 6 -> "spec_storage"; case 7 -> "spec_psu"; case 8 -> "spec_case";
+            case 9 -> "spec_cooler"; case 10 -> "spec_monitor"; default -> null;
         };
         if (table == null) return true;
         try (Connection c = DBConnect.getConnection(); PreparedStatement ps = c.prepareStatement("SELECT 1 FROM " + table + " WHERE part_id=?")) {

@@ -86,9 +86,10 @@ public class PresetBuildService {
             for (Games g : games.getActiveGames()) if (gameId.equals(g.getGameId())) gameName = g.getGameName();
             if (gameName == null) return List.of();
         }
+        String effectiveType = (type != null && !type.isBlank()) ? type : (gameId != null ? BY_GAME : null);
         String needle = gameName == null ? null : "Mẫu " + gameName + " - ";
         List<View> out = new ArrayList<>();
-        for (PresetBuildDAO.Row r : dao.list(gameId != null ? BY_GAME : type, profileId, minBudget, maxBudget)) {
+        for (PresetBuildDAO.Row r : dao.list(effectiveType, profileId, minBudget, maxBudget)) {
             if (needle != null && !r.name.startsWith(needle)) continue;
             View v = new View();
             v.row = r;

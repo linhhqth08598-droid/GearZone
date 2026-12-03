@@ -27,7 +27,7 @@ public class CompatibilityApiServlet extends HttpServlet {
         response.setCharacterEncoding("UTF-8");
 
         Map<String, Integer> parts = new HashMap<>();
-        String[] partTypes = {"cpu", "main", "ram", "ramQty", "vga", "ssd", "hdd", "psu", "case", "cooler", "monitor"};
+        String[] partTypes = {"cpu", "main", "ram", "ramQty", "vga", "ssd", "ssdQty", "hdd", "hddQty", "m2Count", "sataCount", "psu", "case", "cooler", "monitor"};
 
         for (String type : partTypes) {
             String param = request.getParameter(type);

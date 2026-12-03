@@ -46,7 +46,7 @@
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link ${fn:contains(currentURL, '/compare') ? 'active' : ''}" href="${sbCtx}/compare">
+                <a class="nav-link ${fn:contains(currentURL, '/compare') && !fn:contains(currentURL, 'compare-builds') ? 'active' : ''}" href="${sbCtx}/compare">
                     <i class="fas fa-balance-scale"></i><span>So sánh linh kiện</span>
                 </a>
             </li>
@@ -63,6 +63,11 @@
             <li class="nav-item">
                 <a class="nav-link ${fn:contains(currentURL, '/build-presets') ? 'active' : ''}" href="${sbCtx}/build-presets">
                     <i class="fas fa-clipboard-list"></i><span>Cấu hình mẫu</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link ${fn:contains(currentURL, 'compare-builds') ? 'active' : ''}" href="${sbCtx}/user/compare-builds">
+                    <i class="fas fa-scale-balanced"></i><span>So sánh hiệu năng cấu hình</span>
                 </a>
             </li>
             <li class="nav-item">

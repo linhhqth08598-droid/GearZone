@@ -7,8 +7,8 @@
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
-            <h3 class="fw-bold mb-0"><i class="fas fa-bookmark text-danger me-2"></i>Cấu hình PC đã lưu</h3>
-            <small class="text-muted">Danh sách cấu hình đã lưu (SAVED) hoặc bản nháp của bạn.</small>
+            <h3 class="fw-bold mb-0"><i class="fas ${compareMode ? 'fa-scale-balanced' : 'fa-bookmark'} text-danger me-2"></i><c:choose><c:when test="${compareMode}">Chọn cấu hình để so sánh hiệu năng</c:when><c:otherwise>Cấu hình PC đã lưu</c:otherwise></c:choose></h3>
+            <small class="text-muted"><c:choose><c:when test="${compareMode}">Chọn từ 2 đến 3 cấu hình PC của bạn để xem bảng so sánh hiệu năng, giá và FPS.</c:when><c:otherwise>Danh sách cấu hình đã lưu (SAVED) hoặc bản nháp của bạn.</c:otherwise></c:choose></small>
         </div>
         <div class="d-flex gap-2">
             <a href="${pageContext.request.contextPath}/user/pc-build-history" class="btn btn-outline-secondary btn-sm">
@@ -28,7 +28,7 @@
     <c:choose>
         <c:when test="${empty buildHistoryList}">
             <div class="text-center py-5 bg-white rounded-4 shadow-sm">
-                <p class="text-muted mb-3">Chưa có cấu hình PC nào trong danh sách.</p>
+                <p class="text-muted mb-3"><c:choose><c:when test="${compareMode}">Bạn chưa có cấu hình PC nào để so sánh. Hãy tạo và lưu ít nhất 2 cấu hình trước nhé.</c:when><c:otherwise>Chưa có cấu hình PC nào trong danh sách.</c:otherwise></c:choose></p>
                 <a href="${pageContext.request.contextPath}/build-pc" class="btn btn-danger">Tạo cấu hình ngay</a>
             </div>
         </c:when>
@@ -36,7 +36,7 @@
             <form id="cmpForm" method="get" action="${pageContext.request.contextPath}/user/compare-builds"></form>
             <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
                 <button id="cmpBtn" type="submit" form="cmpForm" class="btn btn-danger btn-sm" disabled>
-                    <i class="fas fa-scale-balanced me-1"></i>So sánh cấu hình đã chọn
+                    <i class="fas fa-scale-balanced me-1"></i><c:choose><c:when test="${compareMode}">So sánh hiệu năng ngay</c:when><c:otherwise>So sánh cấu hình đã chọn</c:otherwise></c:choose>
                 </button>
                 <small class="text-muted">Tick 2–3 cấu hình để so sánh hiệu năng, giá và FPS.</small>
             </div>

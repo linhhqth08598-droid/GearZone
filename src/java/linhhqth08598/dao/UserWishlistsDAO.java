@@ -194,16 +194,22 @@ public class UserWishlistsDAO {
         return list;
     }
     
-        // Lấy lịch sử cấu hình PC của user
+        // Lấy lịch sử cấu hình PC của user.
+    // Đọc danh sách build trước, đóng ResultSet rồi tải toàn bộ chi tiết bằng một truy vấn
+    // để tránh N+1 connections và tránh chạy query lồng khi ResultSet cha còn mở.
     public java.util.List<fourSome.model.PcBuildHistoryItem> getPcBuildHistory(int userId) {
         java.util.List<fourSome.model.PcBuildHistoryItem> list = new java.util.ArrayList<>();
+        java.util.Map<Integer, fourSome.model.PcBuildHistoryItem> itemsByBuildId = new java.util.LinkedHashMap<>();
         String sql = "SELECT build_id, build_name, total_price, created_at, status, share_token, review_rating, review_comment "
                    + "FROM pc_builds "
                    + "WHERE user_id = ? AND status IN ('SAVED', 'DRAFT') "
                    + "ORDER BY created_at DESC";
-                   
+
         try (java.sql.Connection conn = fourSome.url.DBConnect.getConnection();
              java.sql.PreparedStatement ps = conn.prepareStatement(sql)) {
+            if (conn == null) {
+                throw new java.sql.SQLException("Không lấy được kết nối cơ sở dữ liệu");
+            }
             ps.setInt(1, userId);
             try (java.sql.ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -216,11 +222,51 @@ public class UserWishlistsDAO {
                     item.setShareToken(rs.getString("share_token"));
                     item.setReviewRating(rs.getObject("review_rating", Integer.class));
                     item.setReviewComment(rs.getString("review_comment"));
-                    
-                    // Lấy danh sách linh kiện chi tiết
-                    item.setDetails(getPcBuildDetails(item.getBuildId()));
-                    
+                    item.setDetails(new java.util.ArrayList<>());
                     list.add(item);
+                    itemsByBuildId.put(item.getBuildId(), item);
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return list;
+        }
+
+        if (itemsByBuildId.isEmpty()) {
+            return list;
+        }
+
+        StringBuilder detailSql = new StringBuilder(
+                "SELECT bd.build_id, p.part_name, bd.quantity, bd.unit_price "
+              + "FROM pc_build_details bd "
+              + "JOIN parts p ON bd.part_id = p.part_id "
+              + "WHERE bd.build_id IN (");
+        for (int i = 0; i < itemsByBuildId.size(); i++) {
+            if (i > 0) detailSql.append(',');
+            detailSql.append('?');
+        }
+        detailSql.append(") ORDER BY bd.build_id, p.part_name");
+
+        try (java.sql.Connection conn = fourSome.url.DBConnect.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(detailSql.toString())) {
+            if (conn == null) {
+                throw new java.sql.SQLException("Không lấy được kết nối cơ sở dữ liệu");
+            }
+            int index = 1;
+            for (Integer buildId : itemsByBuildId.keySet()) {
+                ps.setInt(index++, buildId);
+            }
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    fourSome.model.PcBuildHistoryItem owner = itemsByBuildId.get(rs.getInt("build_id"));
+                    if (owner == null) {
+                        continue;
+                    }
+                    fourSome.model.PcBuildDetailItem detail = new fourSome.model.PcBuildDetailItem();
+                    detail.setPartName(rs.getString("part_name"));
+                    detail.setQuantity(rs.getInt("quantity"));
+                    detail.setUnitPrice(rs.getDouble("unit_price"));
+                    owner.getDetails().add(detail);
                 }
             }
         } catch (Exception e) {

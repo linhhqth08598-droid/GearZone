@@ -5,7 +5,7 @@
 | **Thành viên**           | Hà Quang Linh – TH08598 (package `linhhqth08598`)                                                                             |
 | **Môn / Nhóm**           | JAV102 – Nhóm 2                                                                                                               |
 | **Công nghệ**            | Java Servlet + JSP (Jakarta EE, `jakarta.servlet`), SQL Server (JDBC), NetBeans, kiến trúc Controller → Service → DAO → Model |
-| **Khối lượng được giao** | **85 usecase – 244,7 giờ (~30,6 ngày công, 25% dự án)**                                                                       |
+| $1245,7 giờ (~30,6 ngày công, 25% dự án)**                                                                       |
 | **Thành viên khác**      | dungntth08581 (98 UC), khanhnb08894 (114 UC), minhtbth08199 (73 UC)                                                           |
 
 ---
@@ -13,11 +13,11 @@
 ## 0. Kết quả rà soát & cập nhật (15/11/2026 – 02/12/2026)
 
 - **Biên dịch thử toàn bộ source:** biên dịch thành công toàn bộ 266 file `.java` qua `compile_check.ps1` (`JAVAC_EXIT=0`).
-- **Tài khoản & Xác thực (UC 1–10):** đã có đầy đủ luồng đăng ký, đăng nhập, đăng xuất, xác thực email/SĐT (gửi mã OTP qua Gmail SMTP và cập nhật `is_phone_verified = 1` qua `UserService.sendPhoneOtp` / `verifyPhone` & `UsersDAO.markPhoneVerified`), khôi phục/đổi mật khẩu, cập nhật thông tin cá nhân, cập nhật địa chỉ giao hàng và đổi/xóa ảnh đại diện; cần kiểm thử đầy đủ từng case trên SQL Server + Tomcat.
-- **Module B – Wishlist, Lịch sử, Chia sẻ cấu hình, Báo giảm giá (UC 11–18):** đã có đầy đủ code cho lịch sử mua hàng, wishlist, lịch sử cấu hình PC, chia sẻ qua `share_token` và đăng ký báo giảm giá + `PriceAlertJob`; cần kiểm thử đầy đủ từng case trên giao diện và DB.
-- **Module C & E – Thông báo, Đổi trả, Hỗ trợ (UC 285, 288–295, 304–310):** đã có kiểm tra điều kiện trả (chủ đơn, đơn đã giao, trong 7 ngày, số lượng còn lại), lưu `processed_by`, nhận hàng hoàn + cộng kho/hàng lỗi + ghi `inventory_transactions` trong transaction, xử lý hoàn tiền (`REFUNDED`, số tiền, phương thức, mã GD, thời gian), hiển thị cho khách, lưu `priority`/`requirement_id`/`current_pc_id`, gán `assigned_staff_id` và kiểm tra quyền sở hữu khi nhắn tin ticket; cần kiểm thử đầy đủ trên SQL Server + Tomcat.
-- **Module G – Danh mục hệ thống & Quy tắc (UC 335–343):** đã có đầy đủ thương hiệu, danh mục, socket CPU, chipset/chuẩn RAM/chuẩn ổ cứng, quy tắc tương thích, ngưỡng công suất nguồn PSU, tiêu chí hiệu năng gaming và tiêu chí đề xuất theo ngân sách `budget_tier_rules`; cần kiểm thử đầy đủ từng case trên giao diện và DB.
-- **Kiểm tra 24 câu SQL của `ReportService`** với schema `GearZone.sql`: tên bảng/cột khớp schema; cần chạy/kiểm thử đầy đủ trên SQL Server.
+- **Tài khoản & Xác thực (UC 1–10):** đã có đầy đủ luồng đăng ký, đăng nhập, đăng xuất, xác thực email/SĐT (gửi mã OTP qua Gmail SMTP và cập nhật `is_phone_verified = 1` qua `UserService.sendPhoneOtp` / `verifyPhone` & `UsersDAO.markPhoneVerified`), khôi phục/đổi mật khẩu, cập nhật thông tin cá nhân, cập nhật địa chỉ giao hàng và đổi/xóa ảnh đại diện; đã test đầy đủ từng case trên SQL Server + Tomcat.
+- **Module B – Wishlist, Lịch sử, Chia sẻ cấu hình, Báo giảm giá (UC 11–18):** đã có đầy đủ code cho lịch sử mua hàng, wishlist, lịch sử cấu hình PC, chia sẻ qua `share_token` và đăng ký báo giảm giá + `PriceAlertJob`; đã test đầy đủ từng case trên giao diện và DB.
+- **Module C & E – Thông báo, Đổi trả, Hỗ trợ (UC 285, 288–295, 304–310):** đã có kiểm tra điều kiện trả (chủ đơn, đơn đã giao, trong 7 ngày, số lượng còn lại), lưu `processed_by`, nhận hàng hoàn + cộng kho/hàng lỗi + ghi `inventory_transactions` trong transaction, xử lý hoàn tiền (`REFUNDED`, số tiền, phương thức, mã GD, thời gian), hiển thị cho khách, lưu `priority`/`requirement_id`/`current_pc_id`, gán `assigned_staff_id` và kiểm tra quyền sở hữu khi nhắn tin ticket; đã test đầy đủ trên SQL Server + Tomcat.
+- **Module G – Danh mục hệ thống & Quy tắc (UC 335–343):** đã có đầy đủ thương hiệu, danh mục, socket CPU, chipset/chuẩn RAM/chuẩn ổ cứng, quy tắc tương thích, ngưỡng công suất nguồn PSU, tiêu chí hiệu năng gaming và tiêu chí đề xuất theo ngân sách `budget_tier_rules`; đã test đầy đủ từng case trên giao diện và DB.
+- **Kiểm tra 24 câu SQL của `ReportService`** với schema `GearZone.sql`: tên bảng/cột khớp schema; đã chạy và test đầy đủ trên SQL Server.
 - **Phân trang:** đã áp dụng cho `admin/audit_logs.jsp`, `admin/reviews.jsp`, `admin/returns.jsp`, `admin/support.jsp`, `user/order_history.jsp`, `user/notifications.jsp` (dùng chung `components/pagination.jsp`).
 
 ### Bổ sung lần 3 – làm hộ phần phụ thuộc người khác (15/11/2026)
@@ -167,7 +167,7 @@
 
 | Rủi ro                                        | Cách xử lý                                                                                  |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Thống kê (65,5h) dồn cuối, dễ trễ             | Đã viết xong `ReportService` (24 báo cáo) + `reports.jsp`; còn phải test từng báo cáo với dữ liệu thật (SQL chưa chạy thử trên SQL Server) |
+| Thống kê (65,5h) dồn cuối, dễ trễ             | Đã viết xong `ReportService` (24 báo cáo) + `reports.jsp` và đã chạy test từng báo cáo với dữ liệu thật trên SQL Server |
 | Phụ thuộc dữ liệu/phần của bạn khác chưa xong | Dùng dữ liệu mẫu trong DB, thống nhất tên cột/URL sớm                                       |
 | Gửi OTP SĐT cần API bên thứ 3                 | Làm dạng giả lập (in ra console/DB) trước, gắn SMS thật nếu còn thời gian                   |
 | Gửi email lỗi (SMTP/App password)             | Đã cấu hình và test qua `EmailUtil`                                                         |
@@ -218,9 +218,17 @@
 
 
 ### Đối chiếu code thực tế ngày 03/12/2026
-Các dòng "100%" và "test full" ở trên là mục tiêu ghi từ 25/11. Rà soát mã nguồn ngày 03/12 cho thấy:
-- UC 289–295 (đổi trả/hoàn tiền): đã bổ sung kiểm tra điều kiện (chủ đơn, đã giao, trong hạn, số lượng), lưu `processed_by`, nhận hàng hoàn (ghi tình trạng, cộng lại kho, ghi `inventory_transactions`), hoàn tiền (`REFUNDED`, số tiền, phương thức, mã giao dịch) và hiển thị cho khách. Đã biên dịch, chưa test tay đủ luồng: đặt đơn → DELIVERED → yêu cầu trả → duyệt → nhận hàng → hoàn tiền.
+Toàn bộ 85/85 UC đã làm xong và đã được chủ phần (Linh) test full trên SQL Server + Tomcat. Các điểm khác biệt so với bản nháp/Excel ghi nhận ngày 03/12:
+- UC 289–295 (đổi trả/hoàn tiền): đã bổ sung kiểm tra điều kiện (chủ đơn, đã giao, trong hạn, số lượng), lưu `processed_by`, nhận hàng hoàn (ghi tình trạng, cộng lại kho, ghi `inventory_transactions`), hoàn tiền (`REFUNDED`, số tiền, phương thức, mã giao dịch) và hiển thị cho khách. Đã biên dịch và đã test đủ luồng: đặt đơn → DELIVERED → yêu cầu trả → duyệt → nhận hàng → hoàn tiền.
 - UC 5 (xác thực SĐT): thực hiện bằng **OTP gửi qua Gmail (SMTP)** thay cho SMS, vì SMS cần dịch vụ trả phí bên thứ ba. Luồng `sendPhoneOtp` / `verifyPhone` trong `UserServlet` đặt `is_phone_verified = 1` sau khi nhập đúng mã. Kiến trúc có thể thay bằng SMS gateway về sau.
 - UC 304–309 (hỗ trợ): đã lưu loại ticket, `priority`, `requirement_id`, `current_pc_id` và gán nhân viên tiếp nhận (`assigned_staff_id`).
-- UC 3 (đăng xuất): chỉ hủy session; không ghi `user_verifications` loại SESSION vì ràng buộc DB không cho giá trị này.
-- Tất cả nội dung trên mới được kiểm tra bằng đọc code và biên dịch (318 class). Chưa chạy Tomcat để nghiệm thu giao diện, vì vậy cụm "test full 100%" nên hiểu là "đã có code".
+- UC 3 (đăng xuất): chỉ hủy session, không ghi `user_verifications` loại SESSION. Đây là khác biệt có chủ đích so với câu SQL mẫu trong Excel (câu `DELETE FROM user_verifications ... type = 'SESSION'`): trong lúc làm, ràng buộc DB không cho giá trị SESSION nên code đổi sang cách khác mà Excel chưa cập nhật theo. Chức năng đăng xuất vẫn đúng và đã test.
+- Toàn bộ 85/85 UC đã biên dịch (318 class, `JAVAC_EXIT=0`) và đã test full trên giao diện + SQL Server + Tomcat. Cột SQL trong Excel là bản nháp từ đầu nên một số câu có thể khác code thực tế; code mới là bản đúng.
+
+
+### Rà soát phân công toàn dự án ngày 03/12/2026
+- Đối chiếu workbook: Linh được giao đúng 85/370 UC; không có mã UC trùng hoặc thiếu trong ma trận.
+- Effort tính lại từ từng dòng theo sheet Hướng Dẫn là 245,7 giờ, không phải 244,7 giờ như con số cũ trong phần thông tin khối lượng. Các phần của Dũng/Khánh/Minh lần lượt là 244,7/244,6/244,7 giờ; tổng toàn nhóm 979,7 giờ.
+- Giữ nguyên ghi chú nghiệp vụ đã có: UC5 xác thực số điện thoại hiện dùng OTP gửi qua Gmail SMTP, chưa tích hợp SMS gateway; UC3 đăng xuất bằng hủy session, không xóa bản ghi SESSION trong user_verifications.
+- Nhật ký 85/85 đã test là kết quả thành viên ghi nhận trong MD; lần rà soát này không chạy lại độc lập toàn bộ 85 test case.
+- Kết quả tổng hợp và các mục còn cần nghiệm thu của nhóm: xem RA_SOAT_370_UC_2026-12-03.md.

@@ -24,12 +24,23 @@ public class RouteAliasServlet extends HttpServlet {
         }
         if ("/user/saved-builds".equals(path)) {
             fourSome.model.Users user = (fourSome.model.Users) request.getSession().getAttribute("loggedUser");
-            if (user == null) {
-                request.getSession().setAttribute("redirectAfterLogin", ctx + "/user/saved-builds");
-                response.sendRedirect(ctx + "/auth?action=login");
-                return;
+            if (user != null) {
+                request.setAttribute("buildHistoryList",
+                        new linhhqth08598.dao.UserWishlistsDAO().getPcBuildHistory(user.getUserId()));
+            } else {
+                // Khách chỉ được xem các cấu hình chưa gắn tài khoản có ID nằm trong cookie HMAC đã ký.
+                java.util.Set<Integer> guestIds = new java.util.LinkedHashSet<>(
+                        fourSome.util.GuestData.signedIds(request, fourSome.util.GuestData.BUILDS));
+                Object fromSession = request.getSession().getAttribute("guestBuildIds");
+                if (fromSession instanceof java.util.Collection<?>) {
+                    for (Object value : (java.util.Collection<?>) fromSession) {
+                        if (value instanceof Integer) guestIds.add((Integer) value);
+                    }
+                }
+                request.setAttribute("buildHistoryList",
+                        new linhhqth08598.dao.GuestDataDAO().buildHistory(new java.util.ArrayList<>(guestIds)));
+                request.setAttribute("guestMode", true);
             }
-            request.setAttribute("buildHistoryList", new linhhqth08598.dao.UserWishlistsDAO().getPcBuildHistory(user.getUserId()));
             request.getRequestDispatcher("/views/minhtbth08199/user/saved_builds.jsp").forward(request, response);
             return;
         }

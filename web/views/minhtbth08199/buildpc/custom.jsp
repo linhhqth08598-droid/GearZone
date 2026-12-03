@@ -138,7 +138,7 @@
 <c:if test="${not empty build}"><script>
     const ctx = '${pageContext.request.contextPath}', buildId =${build.buildId};
     const slots = [{id: 1, name: 'CPU', icon: 'fa-microchip', required: true}, {id: 2, name: 'Mainboard', icon: 'fa-server', required: true}, {id: 3, name: 'RAM', icon: 'fa-memory', required: true}, {id: 4, name: 'Card đồ họa', icon: 'fa-gamepad', required: true}, {id: 5, name: 'SSD', icon: 'fa-hard-drive', required: true}, {id: 6, name: 'HDD', icon: 'fa-database'}, {id: 7, name: 'Nguồn (PSU)', icon: 'fa-bolt', required: true}, {id: 8, name: 'Vỏ máy (Case)', icon: 'fa-box', required: true}, {id: 9, name: 'Tản nhiệt', icon: 'fa-fan'}, {id: 10, name: 'Màn hình', icon: 'fa-display'}, {id: 11, name: 'Phụ kiện gaming', icon: 'fa-keyboard'}];
-    let selected = {}, activeSlot = null, modal;
+    let selected = {}, activeSlot = null, modal, searchTimer = null, partsRequestSeq = 0;
     const money = v => new Intl.NumberFormat('vi-VN', {maximumFractionDigits: 0}).format(v || 0) + ' ₫';
     function el(t, c, x) {
         let e = document.createElement(t);
@@ -361,6 +361,7 @@
     }
     function openPicker(s) {
         activeSlot = s;
+        if (searchTimer) clearTimeout(searchTimer);
         document.getElementById('dialogTitle').textContent = 'Chọn ' + s.name;
         document.getElementById('search').value = '';
         if (modal)
@@ -382,10 +383,13 @@
         }
     }
     async function loadParts() {
+        if (!activeSlot) return;
+        const requestSeq = ++partsRequestSeq;
         let l = document.getElementById('partList');
         l.replaceChildren(el('div', 'text-center py-4 text-muted', 'Đang tải linh kiện…'));
         try {
             let d = await api(ctx + '/api/build/parts?categoryId=' + activeSlot.id + '&q=' + encodeURIComponent(document.getElementById('search').value));
+            if (requestSeq !== partsRequestSeq) return;
             l.replaceChildren();
             if (!d.items.length) {
                 l.append(el('div', 'text-center py-4 text-muted', 'Chưa có linh kiện phù hợp hoặc còn hàng.'));
@@ -414,7 +418,7 @@
                 l.append(row)
             })
         } catch (e) {
-            l.replaceChildren(el('div', 'alert alert-danger mb-0', e.message))
+            if (requestSeq === partsRequestSeq) l.replaceChildren(el('div', 'alert alert-danger mb-0', e.message))
         }
     }
     async function choose(id, q) {
@@ -441,9 +445,16 @@
         loadState();
         if (window.bootstrap && window.bootstrap.Modal)
             modal = new bootstrap.Modal(document.getElementById('picker'));
-        document.getElementById('search').addEventListener('keydown', e => {
+        const searchInput = document.getElementById('search');
+        searchInput.addEventListener('input', () => {
+            if (searchTimer) clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => { searchTimer = null; loadParts(); }, 300);
+        });
+        searchInput.addEventListener('keydown', e => {
             if (e.key === 'Enter') {
                 e.preventDefault();
+                if (searchTimer) clearTimeout(searchTimer);
+                searchTimer = null;
                 loadParts()
             }
         })
