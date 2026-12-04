@@ -45,7 +45,7 @@
                 <label class="form-label">Mật khẩu mới</label>
                 <div class="input-group">
                     <span class="input-group-text"><i class="fas fa-lock"></i></span>
-                    <input type="password" id="newPassword" name="newPassword" class="form-control" required minlength="8" placeholder="Tối thiểu 8 ký tự" autocomplete="new-password">
+                    <input type="password" id="newPassword" name="newPassword" class="form-control" required minlength="8" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}" title="Ít nhất 8 ký tự, gồm chữ hoa, chữ thường và chữ số" placeholder="Ít nhất 8 ký tự, có hoa/thường/số" autocomplete="new-password">
                     <button type="button" class="toggle-password" onclick="togglePassword('newPassword', this)">
                         <i class="fas fa-eye"></i>
                     </button>
@@ -56,12 +56,12 @@
                 <label class="form-label">Xác nhận mật khẩu mới</label>
                 <div class="input-group">
                     <span class="input-group-text"><i class="fas fa-lock"></i></span>
-                    <input type="password" id="confirmNewPassword" class="form-control" required placeholder="Nhập lại mật khẩu mới">
+                    <input type="password" id="confirmNewPassword" name="confirmNewPassword" class="form-control" required placeholder="Nhập lại mật khẩu mới">
                     <button type="button" class="toggle-password" onclick="togglePassword('confirmNewPassword', this)">
                         <i class="fas fa-eye"></i>
                     </button>
                 </div>
-                <small id="pwdResetError" class="text-danger mt-1" style="display: none; font-size: 13px;"><i class="fas fa-exclamation-circle"></i> Mật khẩu không khớp!</small>
+                <small id="pwdResetError" class="text-danger mt-1" style="display: none; font-size: 13px;"><i class="fas fa-exclamation-circle"></i> Mật khẩu phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường, chữ số và hai ô phải khớp!</small>
             </div>
 
             <button type="submit" id="btn-submit" class="btn btn-primary w-100 mb-3" style="background: linear-gradient(135deg, #ff4757 0%, #ff2a3d 100%) !important; border: none;">Xác nhận đổi mật khẩu</button>
@@ -248,7 +248,8 @@
     function validateReset() {
         var pass = document.getElementById("newPassword").value;
         var confirmPass = document.getElementById("confirmNewPassword").value;
-        if (pass !== confirmPass) {
+        var strongPassword = /^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}$/;
+        if (!strongPassword.test(pass) || pass !== confirmPass) {
             document.getElementById("pwdResetError").style.display = "block";
             return false;
         }

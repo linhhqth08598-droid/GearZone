@@ -188,6 +188,8 @@ public class RecommendPCService {
         double carryOver = 0;
         for (int index=0; index<CATEGORIES.length; index++) {
             int cat = CATEGORIES[index];
+            // Cost mode keeps only the seven mandatory slots; optional parts must not inflate the total.
+            if ("cost".equals(priority) && !isRequiredCategory(cat)) continue;
             List<Parts> candidates = candidatesByCat.getOrDefault(cat, catalog.findAvailable(cat, "", 5000));
             double baseCap = budget * weights[index];
             double cap = (cat == 3) ? budget : (baseCap + carryOver);
@@ -198,14 +200,14 @@ public class RecommendPCService {
                 double price = price(p);
                 if (!matchesRequestedSpecs(cat, p, ramGb, fps, ramCapacityByPart, refreshRateByPart)) continue;
                 if (!fitsCompatibility(cat, p, byCategory)) continue;
-                if (price <= Math.min(cap, availableForPart) && betterChoice(cat, p, choice, budget)) choice=p;
+                if (price <= Math.min(cap, availableForPart) && betterChoice(cat, p, choice, budget, priority)) choice=p;
             }
             // Keep the selected RAM capacity and requested display refresh rate even in fallback.
             if (choice == null) for (Parts p : candidates) {
                 double price = price(p);
                 if (!matchesRequestedSpecs(cat, p, ramGb, fps, ramCapacityByPart, refreshRateByPart)) continue;
                 if (!fitsCompatibility(cat, p, byCategory)) continue;
-                if (price <= availableForPart && betterChoice(cat, p, choice, budget)) choice=p;
+                if (price <= availableForPart && betterChoice(cat, p, choice, budget, priority)) choice=p;
             }
             if (choice != null && price(choice) <= budget-used) {
                 double chosenPrice = price(choice);
@@ -219,12 +221,12 @@ public class RecommendPCService {
                 carryOver += baseCap;
             }
         }
-        used = ensureAllRequiredPicked(picked, byCategory, required, candidatesByCat, budget, used,
+        used = ensureAllRequiredPicked(picked, byCategory, required, candidatesByCat, budget, used, priority,
                 ramGb, fps, ramCapacityByPart, refreshRateByPart);
         upgradeWithRemainingBudget(picked, byCategory, required, candidatesByCat, budget, used,
                 priority, ramGb, fps, ramCapacityByPart, refreshRateByPart);
         used = ensureAllRequiredPicked(picked, byCategory, required, candidatesByCat, budget,
-                totalPickedPrice(picked), ramGb, fps, ramCapacityByPart, refreshRateByPart);
+                totalPickedPrice(picked), priority, ramGb, fps, ramCapacityByPart, refreshRateByPart);
         fitPsuToSelectedLoad(picked, byCategory, candidatesByCat, budget);
         enforceBudgetLimit(picked, byCategory, required, candidatesByCat, budget,
                 ramGb, fps, ramCapacityByPart, refreshRateByPart);
@@ -369,7 +371,7 @@ public class RecommendPCService {
 
     private double ensureAllRequiredPicked(List<Parts> picked, Map<Integer, Parts> byCategory,
                                           int[] required, Map<Integer, List<Parts>> candidatesByCat,
-                                          double budget, double used, int ramGb, int fps,
+                                          double budget, double used, String priority, int ramGb, int fps,
                                           Map<Integer, Integer> ramCapacityByPart,
                                           Map<Integer, Integer> refreshRateByPart) {
         double currentUsed = used;
@@ -383,7 +385,7 @@ public class RecommendPCService {
                 if (pPrice > rem) continue;
                 if (!matchesRequestedSpecs(req, p, ramGb, fps, ramCapacityByPart, refreshRateByPart)) continue;
                 if (!fitsCompatibility(req, p, byCategory)) continue;
-                if (best == null || score(p) > score(best) || (score(p) == score(best) && pPrice < price(best))) {
+                if (best == null || ("cost".equals(priority) ? pPrice < price(best) : (score(p) > score(best) || (score(p) == score(best) && pPrice < price(best))))) {
                     best = p;
                 }
             }
@@ -445,8 +447,16 @@ public class RecommendPCService {
     }
 
     public double price(Parts p) { return p.getSalePrice()!=null ? p.getSalePrice() : p.getBasePrice(); }
-    private boolean betterChoice(int category, Parts candidate, Parts current, double budget) {
+    private boolean isRequiredCategory(int category) {
+        for (int required : REQUIRED_CATS) {
+            if (required == category) return true;
+        }
+        return false;
+    }
+
+    private boolean betterChoice(int category, Parts candidate, Parts current, double budget, String priority) {
         if (current == null) return true;
+        if ("cost".equals(priority)) return price(candidate) < price(current);
         // Preserve more budget for core components while honoring exact RAM/Hz requirements.
         if (category == 3 || category == 10) return price(candidate) < price(current);
         int candidateScore = score(candidate);

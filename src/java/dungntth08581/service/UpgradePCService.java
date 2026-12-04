@@ -45,7 +45,13 @@ public class UpgradePCService {
         private int projectedScore;
         private boolean selected;
         private Integer afterBuildId;
+        private List<String> purchaseList = new ArrayList<>();
+        private List<Parts> purchaseParts = new ArrayList<>();
 
+        public List<Parts> getPurchaseParts() { return purchaseParts; }
+        public void setPurchaseParts(List<Parts> purchaseParts) { this.purchaseParts = purchaseParts; }
+        public List<String> getPurchaseList() { return purchaseList; }
+        public void setPurchaseList(List<String> purchaseList) { this.purchaseList = purchaseList; }
         public String getPlanType() { return planType; }
         public void setPlanType(String planType) { this.planType = planType; }
         public String getPlanLabel() { return planLabel; }
@@ -77,6 +83,7 @@ public class UpgradePCService {
         private Map<Integer, Parts> currentPartsByCat = new LinkedHashMap<>();
         private List<String> reusableComponents = new ArrayList<>();
         private List<String> compatibilityNotes = new ArrayList<>();
+        private List<String> capacityUpgradeNotes = new ArrayList<>();
         private String bottleneckCategory;
         private String bottleneckSummary;
         private int currentTotalScore;
@@ -91,6 +98,8 @@ public class UpgradePCService {
         public void setReusableComponents(List<String> reusableComponents) { this.reusableComponents = reusableComponents; }
         public List<String> getCompatibilityNotes() { return compatibilityNotes; }
         public void setCompatibilityNotes(List<String> compatibilityNotes) { this.compatibilityNotes = compatibilityNotes; }
+        public List<String> getCapacityUpgradeNotes() { return capacityUpgradeNotes; }
+        public void setCapacityUpgradeNotes(List<String> capacityUpgradeNotes) { this.capacityUpgradeNotes = capacityUpgradeNotes; }
         public String getBottleneckCategory() { return bottleneckCategory; }
         public void setBottleneckCategory(String bottleneckCategory) { this.bottleneckCategory = bottleneckCategory; }
         public String getBottleneckSummary() { return bottleneckSummary; }
@@ -258,10 +267,11 @@ public class UpgradePCService {
             Parts p = e.getValue();
             totalVal += effectivePrice(p) * (e.getKey() == 3 ? Math.max(1, pc.getCurrentRamQuantity() != null ? pc.getCurrentRamQuantity() : 1) : 1);
             totalScore += scoreOf(p);
-            analysis.getReusableComponents().add(categoryLabel(e.getKey()) + ": " + p.getPartName());
+
         }
         analysis.setCurrentPcValue(totalVal);
         analysis.setCurrentTotalScore(totalScore);
+        appendCapacityUpgradeNotes(analysis, map, pc);
 
         Map<String, Integer> slotMap = new HashMap<>();
         if (pc.getCurrentCpuId() != null) slotMap.put("cpu", pc.getCurrentCpuId());
@@ -304,10 +314,19 @@ public class UpgradePCService {
             analysis.setBottleneckSummary("CPU (" + cpuScore + ") và VGA (" + vgaScore + ") tương đối cân bằng; ưu tiên nâng cấp " + categoryLabel(bottleneckCat) + " theo ngân sách.");
         }
         analysis.setBottleneckCategory(categoryLabel(bottleneckCat));
+        // Linh kien o nhom nghen co chai la doi tuong can nang cap, khong liet ke vao danh sach tai su dung.
+        for (Map.Entry<Integer, Parts> e : map.entrySet()) {
+            if (e.getKey() != bottleneckCat) {
+                analysis.getReusableComponents().add(categoryLabel(e.getKey()) + ": " + e.getValue().getPartName());
+            }
+        }
 
         double budget = pc.getUpgradeBudget() != null ? pc.getUpgradeBudget() : 0.0;
         List<UpgradeRecommendations> savedRecs = recDAO.findByCurrentPcId(pc.getCurrentPcId());
         List<UpgradePlanOption> plans = buildPlanOptions(pc, map, bottleneckCat, budget, totalScore);
+        for (UpgradePlanOption opt : plans) {
+            populatePurchaseList(opt, map);
+        }
         for (UpgradePlanOption opt : plans) {
             for (UpgradeRecommendations r : savedRecs) {
                 if (opt.getPlanType().equalsIgnoreCase(r.getPlanType())) {
@@ -319,6 +338,182 @@ public class UpgradePCService {
         }
         analysis.setPlans(plans);
         return analysis;
+    }
+
+    /**
+     * UC182/UC185: evaluate upgrade headroom from component specifications.
+     * RAM/storage capacities are not compared with CPU/GPU gaming scores.
+     */
+    private void appendCapacityUpgradeNotes(UpgradeAnalysis analysis, Map<Integer, Parts> map, UserCurrentPcs pc) {
+        Parts board = map.get(2);
+        if (board == null) {
+            analysis.getCapacityUpgradeNotes().add("UC182: Chưa khai báo Mainboard nên chưa thể xác định chuẩn RAM, số khe và dung lượng RAM tối đa.");
+            analysis.getCapacityUpgradeNotes().add("UC185: Chưa khai báo Mainboard nên chưa thể xác định cổng M.2/SATA hỗ trợ nâng cấp ổ cứng.");
+            return;
+        }
+
+        String boardSql = "SELECT ram_slots, max_ram_capacity_gb, ram_standard, m2_slots_count, supports_nvme, sata_ports_count "
+                + "FROM spec_mainboard WHERE part_id=? AND status='ACTIVE'";
+        try (Connection con = DBConnect.getConnection(); PreparedStatement ps = con.prepareStatement(boardSql)) {
+            ps.setInt(1, board.getPartId());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    analysis.getCapacityUpgradeNotes().add("UC182/UC185: Mainboard hiện tại chưa có bản ghi thông số hoạt động; không thể kết luận giới hạn nâng cấp RAM/Storage.");
+                    return;
+                }
+
+                int ramSlots = rs.getInt("ram_slots");
+                int maxRamGb = rs.getInt("max_ram_capacity_gb");
+                String boardDdr = rs.getString("ram_standard");
+                int m2Slots = rs.getInt("m2_slots_count");
+                boolean supportsNvme = rs.getBoolean("supports_nvme");
+                int sataPorts = rs.getInt("sata_ports_count");
+
+                Parts ram = map.get(3);
+                if (ram == null) {
+                    analysis.getCapacityUpgradeNotes().add("UC182: Chưa khai báo RAM hiện tại; hãy chọn RAM để kiểm tra dung lượng và khe còn hỗ trợ.");
+                } else {
+                    String ramSql = "SELECT capacity_gb, module_count, ddr_type FROM spec_ram WHERE part_id=? AND status='ACTIVE'";
+                    try (PreparedStatement ramPs = con.prepareStatement(ramSql)) {
+                        ramPs.setInt(1, ram.getPartId());
+                        try (ResultSet ramRs = ramPs.executeQuery()) {
+                            if (!ramRs.next()) {
+                                analysis.getCapacityUpgradeNotes().add("UC182: RAM hiện tại chưa có thông số hoạt động; chưa thể xác định khả năng nâng cấp.");
+                            } else {
+                                int quantity = Math.max(1, pc.getCurrentRamQuantity() == null ? 1 : pc.getCurrentRamQuantity());
+                                int installedGb = ramRs.getInt("capacity_gb") * quantity;
+                                int usedSlots = ramRs.getInt("module_count") * quantity;
+                                String ramDdr = ramRs.getString("ddr_type");
+                                boolean ddrOk = boardDdr != null && ramDdr != null && boardDdr.trim().equalsIgnoreCase(ramDdr.trim());
+                                int ramCandidateCount = 0;
+                                if (ddrOk) {
+                                    String candidateRamSql = "SELECT COUNT(*) FROM spec_ram r JOIN parts p ON p.part_id=r.part_id "
+                                            + "JOIN inventory i ON i.part_id=p.part_id "
+                                            + "WHERE p.category_id=3 AND r.status='ACTIVE' AND p.status='ACTIVE' AND i.status='ACTIVE' "
+                                            + "AND i.stock_quantity-i.reserved_quantity>0 AND UPPER(r.ddr_type)=UPPER(?) "
+                                            + "AND r.capacity_gb>? AND r.capacity_gb<=? AND r.module_count<=?";
+                                    try (Connection candidateCon = DBConnect.getConnection();
+                                         PreparedStatement candidateRamPs = candidateCon.prepareStatement(candidateRamSql)) {
+                                        candidateRamPs.setString(1, boardDdr);
+                                        candidateRamPs.setInt(2, installedGb);
+                                        candidateRamPs.setInt(3, maxRamGb);
+                                        candidateRamPs.setInt(4, ramSlots);
+                                        try (ResultSet candidateRamRs = candidateRamPs.executeQuery()) {
+                                            if (candidateRamRs.next()) ramCandidateCount = candidateRamRs.getInt(1);
+                                        }
+                                    }
+                                }
+                                if (!ddrOk) {
+                                    analysis.getCapacityUpgradeNotes().add("UC182: Chuẩn RAM hiện tại (" + ramDdr + ") không khớp chuẩn Mainboard (" + boardDdr + "); cần xử lý tương thích trước khi nâng cấp.");
+                                } else if (installedGb >= maxRamGb) {
+                                    analysis.getCapacityUpgradeNotes().add("UC182: RAM hiện tại đã đạt giới hạn dung lượng Mainboard (" + installedGb + "/" + maxRamGb + " GB). Muốn tăng dung lượng cần đổi Mainboard.");
+                                } else if (ramCandidateCount == 0) {
+                                    analysis.getCapacityUpgradeNotes().add("UC182: Mainboard còn giới hạn lý thuyết, nhưng chưa có kit RAM " + boardDdr + " dung lượng lớn hơn đang còn hàng và vừa số khe/giới hạn dung lượng.");
+                                } else if (usedSlots >= ramSlots) {
+                                    analysis.getCapacityUpgradeNotes().add("UC182: RAM hiện tại đã dùng hết khe (" + usedSlots + "/" + ramSlots + "); có " + ramCandidateCount + " kit thay thế dung lượng lớn hơn đang còn hàng và tương thích.");
+                                } else {
+                                    analysis.getCapacityUpgradeNotes().add("UC182: Có thể nâng cấp RAM; hiện dùng " + installedGb + "/" + maxRamGb + " GB và " + usedSlots + "/" + ramSlots + " khe. Tìm thấy " + ramCandidateCount + " kit đúng chuẩn " + boardDdr + " còn hàng.");
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Parts storage = map.get(5);
+                if (storage == null) {
+                    analysis.getCapacityUpgradeNotes().add("UC185: Chưa khai báo ổ cứng hiện tại; hãy chọn SSD/HDD để so sánh dung lượng nâng cấp.");
+                } else {
+                    String storageSql = "SELECT capacity_gb, interface FROM spec_storage WHERE part_id=? AND status='ACTIVE'";
+                    try (PreparedStatement storagePs = con.prepareStatement(storageSql)) {
+                        storagePs.setInt(1, storage.getPartId());
+                        try (ResultSet storageRs = storagePs.executeQuery()) {
+                            if (!storageRs.next()) {
+                                analysis.getCapacityUpgradeNotes().add("UC185: Ổ cứng hiện tại chưa có thông số hoạt động; chưa thể xác định dung lượng nâng cấp.");
+                            } else {
+                                int currentGb = storageRs.getInt("capacity_gb");
+                                String currentInterface = storageRs.getString("interface");
+                                boolean boardPortAvailable = sataPorts > 0 || (m2Slots > 0 && supportsNvme);
+                                String candidateSql = "SELECT COUNT(*) FROM spec_storage s JOIN parts p ON p.part_id=s.part_id "
+                                        + "JOIN inventory i ON i.part_id=p.part_id "
+                                        + "WHERE p.category_id=5 AND s.status='ACTIVE' AND p.status='ACTIVE' AND i.status='ACTIVE' "
+                                        + "AND i.stock_quantity-i.reserved_quantity>0 AND s.capacity_gb>? "
+                                        + "AND ((?=1 AND UPPER(s.interface) LIKE '%SATA%') OR (?=1 AND ?=1 AND UPPER(s.interface) NOT LIKE '%SATA%'))";
+                                try (PreparedStatement candidatePs = con.prepareStatement(candidateSql)) {
+                                    candidatePs.setInt(1, currentGb);
+                                    candidatePs.setInt(2, sataPorts > 0 ? 1 : 0);
+                                    candidatePs.setInt(3, m2Slots > 0 ? 1 : 0);
+                                    candidatePs.setInt(4, supportsNvme ? 1 : 0);
+                                    try (ResultSet candidateRs = candidatePs.executeQuery()) {
+                                        int count = candidateRs.next() ? candidateRs.getInt(1) : 0;
+                                        if (!boardPortAvailable) {
+                                            analysis.getCapacityUpgradeNotes().add("UC185: Mainboard không có cổng phù hợp với giao tiếp ổ hiện tại (" + currentInterface + "); cần kiểm tra/nâng cấp Mainboard trước.");
+                                        } else if (count > 0) {
+                                            analysis.getCapacityUpgradeNotes().add("UC185: Có " + count + " ổ đang còn hàng với dung lượng lớn hơn " + currentGb + " GB và giao tiếp phù hợp cổng Mainboard. Cần xác nhận khe/cổng còn trống trước khi lắp.");
+                                        } else {
+                                            analysis.getCapacityUpgradeNotes().add("UC185: Chưa tìm thấy ổ đang còn hàng có dung lượng lớn hơn " + currentGb + " GB và giao tiếp phù hợp Mainboard.");
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (SQLException ex) {
+            analysis.getCapacityUpgradeNotes().add("UC182/UC185: Không thể đọc thông số Mainboard/RAM/Storage để kết luận khả năng nâng cấp (" + ex.getMessage() + ").");
+        }
+    }
+
+    /** UC196: build a purchase list for this plan only; never merge mutually exclusive plans. */
+    private void populatePurchaseList(UpgradePlanOption option, Map<Integer, Parts> currentMap) {
+        List<String> items = new ArrayList<>();
+        List<Parts> purchaseParts = new ArrayList<>();
+        Map<Integer, Parts> workingMap = new LinkedHashMap<>(currentMap);
+
+        if (option.getSuggestedPart() != null) {
+            Parts suggested = option.getSuggestedPart();
+            workingMap.put(suggested.getCategoryId(), suggested);
+            purchaseParts.add(suggested);
+            String oldName = option.getReplacePart() == null ? "" : " (thay thế " + option.getReplacePart().getPartName() + ")";
+            items.add("Mua " + suggested.getPartName() + oldName);
+        }
+
+        // Complete missing mandatory groups with the lowest-priced in-stock candidate
+        // that remains compatible with the parts already selected for this plan.
+        int[] requiredCategories = {1, 2, 3, 4, 5, 7, 8};
+        for (int categoryId : requiredCategories) {
+            if (workingMap.containsKey(categoryId)) continue;
+            Parts selected = null;
+            for (Parts candidate : buildPartsDAO.findAvailable(categoryId, "", 5000)) {
+                if (effectivePrice(candidate) > 0 && isUpgradeCandidateCompatible(workingMap, categoryId, candidate)) {
+                    selected = candidate;
+                    break;
+                }
+            }
+            if (selected != null) {
+                workingMap.put(categoryId, selected);
+                purchaseParts.add(selected);
+                items.add("Mua bổ sung " + categoryLabel(categoryId) + ": " + selected.getPartName());
+            } else {
+                items.add("Chưa tìm được linh kiện " + categoryLabel(categoryId) + " còn hàng và tương thích; cần chọn thủ công.");
+            }
+        }
+
+        double purchaseCost = 0.0;
+        int projected = option.getProjectedScore();
+        for (Parts part : purchaseParts) {
+            purchaseCost += effectivePrice(part);
+            if (option.getSuggestedPart() == null || !part.getPartId().equals(option.getSuggestedPart().getPartId())) {
+                if (!currentMap.containsKey(part.getCategoryId())) projected += scoreOf(part);
+            }
+        }
+        option.setPurchaseParts(purchaseParts);
+        option.setPurchaseList(items);
+        option.setEstimatedCost(purchaseCost);
+        option.setProjectedScore(projected);
+        int delta = Math.max(0, projected - option.getCurrentScore());
+        double gain = option.getCurrentScore() > 0 ? delta * 100.0 / option.getCurrentScore() : (delta > 0 ? 15.0 : 0.0);
+        option.setEstimatedGainPercent(Math.round(gain * 100.0) / 100.0);
     }
 
     public List<UpgradeRecommendations> generateAndSavePlans(UserCurrentPcs pc) {
@@ -358,7 +553,9 @@ public class UpgradePCService {
         }
 
         Map<Integer, Parts> nextMap = new LinkedHashMap<>(analysis.getCurrentPartsByCat());
-        nextMap.put(chosen.getSuggestedPart().getCategoryId(), chosen.getSuggestedPart());
+        for (Parts purchasePart : chosen.getPurchaseParts()) {
+            nextMap.put(purchasePart.getCategoryId(), purchasePart);
+        }
 
         String buildName = "Nâng cấp " + chosen.getPlanLabel() + " - " + chosen.getSuggestedPart().getPartName();
         int newBuildId = createBuildRecord(userId, pc, buildName, nextMap, analysis.getCurrentTotalScore() + (chosen.getProjectedScore() - chosen.getCurrentScore()));
@@ -369,8 +566,15 @@ public class UpgradePCService {
             recDAO.markSelected(r.getRecommendationId(), pc.getCurrentPcId(), isTarget, isTarget ? newBuildId : null);
         }
 
-        if (addToCart && chosen.getSuggestedPart() != null) {
-            cartService.addPart(userId, chosen.getSuggestedPart().getPartId(), 1);
+        if (addToCart) {
+            List<Integer> purchasePartIds = new ArrayList<>();
+            for (Parts purchasePart : chosen.getPurchaseParts()) {
+                purchasePartIds.add(purchasePart.getPartId());
+            }
+            String cartError = cartService.addParts(userId, purchasePartIds);
+            if (cartError != null) {
+                throw new IllegalStateException("?? t?o c?u h?nh n?ng c?p nh?ng ch?a th?m ???c gi? h?ng: " + cartError);
+            }
         }
 
         PcBuilds created = new PcBuilds();
@@ -382,6 +586,17 @@ public class UpgradePCService {
         return created;
     }
 
+    private boolean isUpgradeCandidateCompatible(Map<Integer, Parts> currentMap, int replacedCategory, Parts candidate) {
+        if (candidate == null) return false;
+        List<Integer> partIds = new ArrayList<>();
+        for (Map.Entry<Integer, Parts> entry : currentMap.entrySet()) {
+            if (entry.getKey() == replacedCategory || entry.getValue() == null) continue;
+            partIds.add(entry.getValue().getPartId());
+        }
+        partIds.add(candidate.getPartId());
+        CompatibilityResult result = compatibilityService.checkBuild(partIds);
+        return result != null && result.isCompatible();
+    }
     private List<UpgradePlanOption> buildPlanOptions(UserCurrentPcs pc, Map<Integer, Parts> currentMap,
                                                    int bottleneckCat, double budget, int currentTotalScore) {
         List<UpgradePlanOption> result = new ArrayList<>();
@@ -393,9 +608,11 @@ public class UpgradePCService {
         List<Parts> higherOptions = new ArrayList<>();
         for (Parts p : candidates) {
             if (currentTarget != null && p.getPartId().equals(currentTarget.getPartId())) continue;
-            if (scoreOf(p) >= baseTargetScore || effectivePrice(p) > baseTargetPrice) {
-                higherOptions.add(p);
-            }
+            // Chi de xuat dung nghia nang cap: diem hieu nang phai cao hon linh kien hien tai.
+            // Dong thoi kiem tra ca cau hinh sau thay the de khong de xuat CPU/RAM khong tuong thich.
+            if (scoreOf(p) <= baseTargetScore || effectivePrice(p) <= 0) continue;
+            if (!isUpgradeCandidateCompatible(currentMap, bottleneckCat, p)) continue;
+            higherOptions.add(p);
         }
         higherOptions.sort(Comparator.comparingInt(this::scoreOf).thenComparingDouble(this::effectivePrice));
 

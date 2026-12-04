@@ -79,6 +79,51 @@ public class PurchaseOrderDetailsDAO {
         return false;
     }
 
+    /** Ghi nhận số lượng thiếu/sai/hỏng. Không cộng các số lượng này vào tồn kho. */
+    public String recordDiscrepancy(int poId, int poDetailId, int missing, int wrong, int damaged) {
+        if (poId <= 0 || poDetailId <= 0) return "Phiếu nhập không hợp lệ.";
+        if (missing < 0 || wrong < 0 || damaged < 0) return "Số lượng chênh lệch không được âm.";
+        if ((long) missing + wrong + damaged <= 0) return "Vui lòng nhập ít nhất một số lượng chênh lệch.";
+        try (Connection con = DBConnect.getConnection()) {
+            if (con == null) return "Không thể kết nối cơ sở dữ liệu.";
+            con.setAutoCommit(false);
+            try {
+                String poStatus;
+                try (PreparedStatement ps = con.prepareStatement("SELECT status FROM purchase_orders WITH (UPDLOCK, ROWLOCK) WHERE po_id = ?")) {
+                    ps.setInt(1, poId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy phiếu nhập.");
+                        poStatus = rs.getString(1);
+                    }
+                }
+                if ("RECEIVED".equalsIgnoreCase(poStatus) || "CANCELLED".equalsIgnoreCase(poStatus))
+                    throw new IllegalArgumentException("Phiếu nhập đã khóa, không thể ghi nhận chênh lệch.");
+                int importQty, received, oldMissing, oldWrong, oldDamaged;
+                try (PreparedStatement ps = con.prepareStatement("SELECT import_quantity, received_quantity, missing_quantity, wrong_item_quantity, damaged_quantity FROM purchase_order_details WITH (UPDLOCK, ROWLOCK) WHERE po_detail_id = ? AND po_id = ?")) {
+                    ps.setInt(1, poDetailId); ps.setInt(2, poId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy dòng linh kiện thuộc phiếu nhập.");
+                        importQty=rs.getInt("import_quantity"); received=rs.getInt("received_quantity");
+                        oldMissing=rs.getInt("missing_quantity"); oldWrong=rs.getInt("wrong_item_quantity"); oldDamaged=rs.getInt("damaged_quantity");
+                    }
+                }
+                if (importQty <= 0) throw new IllegalArgumentException("Số lượng đặt nhập phải lớn hơn 0.");
+                long total=(long)received+oldMissing+oldWrong+oldDamaged+missing+wrong+damaged;
+                if (total > importQty) throw new IllegalArgumentException("Tổng đã nhận và chênh lệch ("+total+") vượt số lượng đặt nhập ("+importQty+").");
+                try (PreparedStatement ps=con.prepareStatement("UPDATE purchase_order_details SET missing_quantity=ISNULL(missing_quantity,0)+?, wrong_item_quantity=ISNULL(wrong_item_quantity,0)+?, damaged_quantity=ISNULL(damaged_quantity,0)+? WHERE po_detail_id=? AND po_id=?")) {
+                    ps.setInt(1,missing); ps.setInt(2,wrong); ps.setInt(3,damaged); ps.setInt(4,poDetailId); ps.setInt(5,poId);
+                    if(ps.executeUpdate()!=1) throw new SQLException("Không cập nhật được dòng phiếu nhập.");
+                }
+                con.commit(); return null;
+            } catch(Exception ex) {
+                con.rollback();
+                if(ex instanceof IllegalArgumentException) return ex.getMessage();
+                if(ex instanceof SQLException) throw (SQLException)ex;
+                throw new SQLException("Lỗi ghi nhận chênh lệch: "+ex.getMessage(),ex);
+            } finally { con.setAutoCommit(true); }
+        } catch(SQLException e) { e.printStackTrace(); return "Lỗi cơ sở dữ liệu khi ghi nhận chênh lệch."; }
+    }
+
     // Hàm nội bộ: Tính tổng tiền từ các chi tiết và update thẳng vào bảng purchase_orders
     private void updatePoTotalCost(int poId, Connection con) {
         String calcSql = "SELECT SUM(import_quantity * import_unit_price) AS total FROM purchase_order_details WHERE po_id = ?";

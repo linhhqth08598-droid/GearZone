@@ -70,6 +70,13 @@ public class AdminInventoryServlet extends HttpServlet {
                 } else {
                     session.setAttribute("error", "Không thể điều chỉnh tồn kho.");
                 }
+            } else if ("updateAvailabilityStatus".equals(action)) {
+                int partId = Integer.parseInt(request.getParameter("partId"));
+                if (inventoryService.updateAvailabilityStatus(partId)) {
+                    session.setAttribute("message", "Đã cập nhật trạng thái còn hàng cho linh kiện.");
+                } else {
+                    session.setAttribute("error", "Không thể cập nhật trạng thái: linh kiện không tồn tại hoặc tồn kho bằng 0.");
+                }
             }
         } catch (Exception e) {
             e.printStackTrace();

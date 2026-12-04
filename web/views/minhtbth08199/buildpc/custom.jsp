@@ -223,16 +223,32 @@
         if (!c) {
             box.className = 'alert alert-info small py-2';
             box.textContent = 'Chưa đủ linh kiện để kiểm tra tương thích.';
-            return
+            return;
         }
+        const missingRequired = slots.filter(s => s.required && !selected[s.id]).map(s => s.name);
+        const errors = c.errors || [];
+        const warnings = c.warnings || [];
         box.replaceChildren();
-        box.className = 'alert small py-2 ' + (c.compatible ? 'alert-success' : 'alert-danger');
-        (c.errors || []).forEach(x => box.append(el('div', 'mb-1', 'Không tương thích: ' + x)));
-        (c.warnings || []).forEach(x => box.append(el('div', 'mb-1', 'Lưu ý: ' + x)));
-        if (!inventoryReady) box.append(el('div', 'mb-1 fw-semibold', 'Tồn kho đã thay đổi: một hoặc nhiều linh kiện không đủ số lượng. Hãy thay linh kiện trước khi đặt hàng.'));
-        if (c.compatible && !(c.warnings || []).length)
+        box.className = 'alert small py-2 ' + (errors.length ? 'alert-danger'
+                : missingRequired.length ? 'alert-info'
+                : warnings.length ? 'alert-warning' : 'alert-success');
+        errors.forEach(x => box.append(el('div', 'mb-1', 'Không tương thích: ' + x)));
+        if (missingRequired.length) {
+            box.append(el('div', 'mb-1 fw-semibold',
+                    'Chưa đủ 7 nhóm linh kiện bắt buộc để xác nhận cấu hình. Còn thiếu: ' + missingRequired.join(', ') + '.'));
+        }
+        warnings.forEach(x => box.append(el('div', 'mb-1', 'Lưu ý: ' + x)));
+        if (Number(c.estimatedSystemWattage) > 0) {
+            box.append(el('div', 'mt-2 border-top pt-2 fw-semibold',
+                    'Công suất tiêu thụ dự kiến: ' + c.estimatedSystemWattage + ' W · PSU khuyến nghị: ' + c.recommendedPsuWattage + ' W'));
+        }
+        if (!inventoryReady) box.append(el('div', 'mb-1 fw-semibold',
+                'Tồn kho đã thay đổi: một hoặc nhiều linh kiện không đủ số lượng. Hãy thay linh kiện trước khi đặt hàng.'));
+        if (!errors.length && !missingRequired.length && !warnings.length) {
             box.append(el('div', '', 'Các linh kiện đã chọn tương thích theo thông số hiện có.'));
-        box.append(el('div', 'mt-2 border-top pt-2', 'DDR4/DDR5 của RAM hệ thống cần khớp với Mainboard; GDDR trên card đồ họa là bộ nhớ riêng, không cần trùng chuẩn DDR của RAM.'))
+        }
+        box.append(el('div', 'mt-2 border-top pt-2',
+                'DDR4/DDR5 của RAM hệ thống cần khớp với Mainboard; GDDR trên card đồ họa là bộ nhớ riêng, không cần trùng chuẩn DDR của RAM.'));
     }
     function showBudgetAnalysis(d) {
         const box = document.getElementById('budgetAnalysis');

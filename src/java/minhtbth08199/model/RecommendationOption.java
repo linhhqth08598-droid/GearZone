@@ -161,6 +161,26 @@ public class RecommendationOption {
         String sto = storageGb > 0 ? " · SSD từ " + storageGb + "GB" : "";
         return "Mục đích: " + p + sto;
     }
+    public String getPerformanceSummary() {
+        Integer cpuScore = null;
+        Integer vgaScore = null;
+        if (parts != null) {
+            for (Parts part : parts) {
+                if (part == null || part.getCategoryId() == null) continue;
+                Integer score = part.getGamingPerformanceScore();
+                if (score == null || score <= 0) continue;
+                if (part.getCategoryId() == 1) cpuScore = score;
+                if (part.getCategoryId() == 4) vgaScore = score;
+            }
+        }
+        String cpuText = cpuScore == null ? "CPU: chưa có điểm Gaming"
+                : "CPU: " + cpuScore + "/100";
+        String vgaText = vgaScore == null ? "VGA: chưa có điểm benchmark"
+                : (gameIds != null && !gameIds.isEmpty()
+                    ? "VGA: " + vgaScore + " FPS benchmark trung bình"
+                    : "VGA: " + vgaScore + "/100");
+        return "Chỉ số hiệu năng tham chiếu: " + cpuText + " · " + vgaText;
+    }
     public String getBenchmarkSummary() {
         if (gameIds == null || gameIds.isEmpty()) {
             return "Không chọn game benchmark cụ thể";
@@ -351,7 +371,7 @@ public class RecommendationOption {
         if (storageGb <= 0) return "SSD tối thiểu: Không ưu tiên";
         return "SSD tối thiểu: " + storageGb + " GB";
     }
-    /** Tỷ trọng giá theo nhóm linh kiện, dùng cho biểu đồ phân bổ ngân sách UC 157. */
+    /** Tỷ trọng giá theo nhóm linh kiện, dùng cho biểu đồ phân bổ ngân sách UC 162. */
     public java.util.Map<String, Integer> getBudgetAllocationPercentages() {
         java.util.Map<String, Double> totals = new java.util.LinkedHashMap<>();
         if (parts != null) {
@@ -378,8 +398,22 @@ public class RecommendationOption {
         double sum = totals.values().stream().mapToDouble(Double::doubleValue).sum();
         java.util.Map<String, Integer> percentages = new java.util.LinkedHashMap<>();
         if (sum <= 0.0) return percentages;
+        java.util.Map<String, Double> remainders = new java.util.LinkedHashMap<>();
+        int allocated = 0;
         for (java.util.Map.Entry<String, Double> entry : totals.entrySet()) {
-            percentages.put(entry.getKey(), (int) Math.round(entry.getValue() * 100.0 / sum));
+            double exact = entry.getValue() * 100.0 / sum;
+            int whole = (int) Math.floor(exact);
+            percentages.put(entry.getKey(), whole);
+            remainders.put(entry.getKey(), exact - whole);
+            allocated += whole;
+        }
+        // Largest-remainder allocation keeps displayed category percentages at exactly 100%.
+        java.util.List<String> remainderOrder = new java.util.ArrayList<>(remainders.keySet());
+        remainderOrder.sort((a, b) -> Double.compare(remainders.get(b), remainders.get(a)));
+        int remaining = 100 - allocated;
+        for (int i = 0; i < remaining && i < remainderOrder.size(); i++) {
+            String category = remainderOrder.get(i);
+            percentages.put(category, percentages.get(category) + 1);
         }
         return percentages;
     }

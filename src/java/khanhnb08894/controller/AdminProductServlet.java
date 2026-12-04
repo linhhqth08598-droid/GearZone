@@ -239,11 +239,19 @@ public class AdminProductServlet extends HttpServlet {
                 part.setWarrantyMonths(warrantyMonths);
                 part.setDescription(description);
 
-                if (partsDAO.update(part)) {
-                    if (statusParam != null && statusParam.matches("ACTIVE|HIDDEN|DISCONTINUED")) {
-                        partsDAO.setStatus(partId, statusParam);
-                    }
-                    syncSpecByCategory(request, partId, categoryId, true);
+                try {
+                    fourSome.url.DBConnect.inTransaction(() -> {
+                        if (!partsDAO.update(part)) {
+                            throw new IllegalStateException("Không cập nhật được thông tin chung: " + partsDAO.getLastError());
+                        }
+                        if (statusParam != null && statusParam.matches("ACTIVE|HIDDEN|DISCONTINUED")
+                                && !partsDAO.setStatus(partId, statusParam)) {
+                            throw new IllegalStateException("Không cập nhật được trạng thái linh kiện.");
+                        }
+                        syncSpecByCategory(request, partId, categoryId, true);
+                        return Boolean.TRUE;
+                    });
+
                     saveImage(request, partId);
                     String videoError = saveVideo(request, partId);
                     if (adminUser != null) {
@@ -256,11 +264,11 @@ public class AdminProductServlet extends HttpServlet {
                     } else {
                         session.setAttribute("message", "Cập nhật linh kiện thành công!");
                     }
-                } else {
-                    String detailErr = partsDAO.getLastError();
-                    System.err.println("[AdminProductServlet] updateProduct thất bại partId=" + partId + ": " + detailErr);
-                    session.setAttribute("error", "Không cập nhật được linh kiện #" + partId
-                            + (detailErr != null && !detailErr.isEmpty() ? (" (" + detailErr + ")") : "."));
+                } catch (Exception updateError) {
+                    String detailErr = updateError.getMessage();
+                    System.err.println("[AdminProductServlet] updateProduct rolled back partId=" + partId + ": " + detailErr);
+                    session.setAttribute("error", "Cập nhật thất bại; dữ liệu parts và thông số đã được rollback: "
+                            + (detailErr != null ? detailErr : "Lỗi không xác định."));
                 }
                 response.setStatus(HttpServletResponse.SC_SEE_OTHER);
                 response.setHeader("Location", request.getContextPath() + "/admin/products");

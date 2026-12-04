@@ -108,6 +108,28 @@
                                 <button type="submit" class="btn btn-danger px-4 py-2">Lưu thay đổi</button>
                             </form>
 
+                            <hr class="my-4">
+                            <h6 class="fw-bold mb-3"><i class="fas fa-key text-danger me-2"></i>Đổi mật khẩu</h6>
+                            <form action="${pageContext.request.contextPath}/user/profile" method="POST" class="row g-3" autocomplete="off">
+                                <input type="hidden" name="action" value="changePassword">
+                                <div class="col-12">
+                                    <label class="form-label">Mật khẩu hiện tại</label>
+                                    <input type="password" name="currentPassword" class="form-control" autocomplete="current-password" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Mật khẩu mới</label>
+                                    <input type="password" name="newPassword" class="form-control" minlength="8" autocomplete="new-password" required>
+                                    <div class="form-text">Ít nhất 8 ký tự, gồm chữ hoa, chữ thường và số.</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Xác nhận mật khẩu mới</label>
+                                    <input type="password" name="confirmPassword" class="form-control" minlength="8" autocomplete="new-password" required>
+                                </div>
+                                <div class="col-12">
+                                    <button type="submit" class="btn btn-outline-danger px-4">Cập nhật mật khẩu</button>
+                                </div>
+                            </form>
+
                             <%-- UC 5: xác thực số điện thoại bằng OTP gửi qua Gmail --%>
                             <hr class="my-4">
                             <h6 class="fw-bold mb-3"><i class="fas fa-mobile-alt text-danger me-2"></i>Xác thực số điện thoại</h6>

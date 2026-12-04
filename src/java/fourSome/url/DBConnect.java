@@ -10,6 +10,7 @@ import java.util.Properties;
 public class DBConnect {
 
     private static HikariDataSource dataSource;
+    private static final ThreadLocal<Connection> TX_CONNECTION = new ThreadLocal<>();
 
     static {
         try {
@@ -90,14 +91,60 @@ public class DBConnect {
     // ===== HẾT PHẦN SUPABASE TẠM ĐÓNG =====
     */
 
-    public static Connection getConnection() {
-        try {
-            if (dataSource != null) {
-                return dataSource.getConnection();
+    public interface TransactionWork<T> {
+        T execute() throws Exception;
+    }
+
+    public static <T> T inTransaction(TransactionWork<T> work) {
+        if (work == null) throw new IllegalArgumentException("Transaction work is required");
+        if (TX_CONNECTION.get() != null) {
+            try { return work.execute(); }
+            catch (RuntimeException e) { throw e; }
+            catch (Exception e) { throw new IllegalStateException("Nested database operation failed", e); }
+        }
+        try (Connection conn = dataSource.getConnection()) {
+            boolean oldAutoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            TX_CONNECTION.set(conn);
+            try {
+                T result = work.execute();
+                conn.commit();
+                return result;
+            } catch (Throwable failure) {
+                try { conn.rollback(); } catch (SQLException rollbackError) { failure.addSuppressed(rollbackError); }
+                if (failure instanceof RuntimeException) throw (RuntimeException) failure;
+                if (failure instanceof Error) throw (Error) failure;
+                throw new IllegalStateException("Database transaction failed", failure);
+            } finally {
+                TX_CONNECTION.remove();
+                try { conn.setAutoCommit(oldAutoCommit); } catch (SQLException ignored) { }
             }
         } catch (SQLException e) {
-            e.printStackTrace(System.out);
+            throw new IllegalStateException("Cannot open database transaction", e);
         }
+    }
+
+    public static Connection getConnection() {
+        Connection transactionConnection = TX_CONNECTION.get();
+        if (transactionConnection != null) {
+            return (Connection) java.lang.reflect.Proxy.newProxyInstance(
+                    Connection.class.getClassLoader(), new Class<?>[]{Connection.class},
+                    (proxy, method, args) -> {
+                        String methodName = method.getName();
+                        if ("close".equals(methodName)) return null;
+                        if ("isClosed".equals(methodName)) return transactionConnection.isClosed();
+                        if ("unwrap".equals(methodName)) {
+                            Class<?> type = (Class<?>) args[0];
+                            if (type.isInstance(transactionConnection)) return transactionConnection;
+                        }
+                        if ("isWrapperFor".equals(methodName)) return ((Class<?>) args[0]).isInstance(transactionConnection);
+                        try { return method.invoke(transactionConnection, args); }
+                        catch (java.lang.reflect.InvocationTargetException e) { throw e.getCause(); }
+                    });
+        }
+        try {
+            if (dataSource != null) return dataSource.getConnection();
+        } catch (SQLException e) { e.printStackTrace(System.out); }
         return null;
     }
 

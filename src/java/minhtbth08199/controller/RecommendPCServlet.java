@@ -81,7 +81,12 @@ public class RecommendPCServlet extends HttpServlet {
             if (!preset) {
                 List<RecommendationOption> options = new ArrayList<>();
                 Set<String> seen = new HashSet<>();
-                for (String variant : List.of("balanced", "cpu", "gpu", "cost")) {
+                List<String> variantOrder = new ArrayList<>();
+                variantOrder.add(priority);
+                for (String candidate : List.of("balanced", "cpu", "gpu", "cost")) {
+                    if (!variantOrder.contains(candidate)) variantOrder.add(candidate);
+                }
+                for (String variant : variantOrder) {
                     try {
                         var parts = recommend.recommend(budget, purpose, variant, game, ram, Integer.parseInt(fps),
                                 selectedGameIds, resolution, graphicsPreset, storageGb, wantsRgb, designStyle);

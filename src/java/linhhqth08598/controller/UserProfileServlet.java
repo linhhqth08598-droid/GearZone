@@ -61,6 +61,21 @@ public class UserProfileServlet extends HttpServlet {
                 session.setAttribute("error", error);
             }
             
+        } else if ("changePassword".equals(action)) {
+            String error = userService.changePassword(user.getUserId(),
+                    request.getParameter("currentPassword"),
+                    request.getParameter("newPassword"),
+                    request.getParameter("confirmPassword"));
+            if (error == null) {
+                Users refreshed = userService.getUserById(user.getUserId());
+                if (refreshed != null) {
+                    user.setPasswordHash(refreshed.getPasswordHash());
+                    session.setAttribute("loggedUser", user);
+                }
+                session.setAttribute("message", "Đổi mật khẩu thành công!");
+            } else {
+                session.setAttribute("error", error);
+            }
         } else if ("updateAvatar".equals(action)) {
             try {
                 Part filePart = request.getPart("avatarFile");

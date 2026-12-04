@@ -59,6 +59,18 @@ public class ProductService {
             String ramDdr,
             Integer ramCapacityGb,
             Integer minVramGb,
+            Integer minCores,
+            Integer minThreads,
+            Double minBaseClockGhz,
+            Double minBoostClockGhz,
+            Integer minRamBusMhz,
+            Integer minGamingScore,
+            Integer maxVgaTgpWatts,
+            Integer minStorageGb,
+            String storageInterface,
+            Integer minPsuWattage,
+            String caseSize,
+            String coolerType,
             String sortBy) {
 
         StringBuilder sql = new StringBuilder(
@@ -81,6 +93,10 @@ public class ProductService {
                 + "LEFT JOIN [socket_types] sk_main ON sk_main.socket_id = smain.socket_id "
                 + "LEFT JOIN [spec_ram] sram ON sram.part_id = p.part_id "
                 + "LEFT JOIN [spec_vga] svga ON svga.part_id = p.part_id "
+                + "LEFT JOIN [spec_storage] sstorage ON sstorage.part_id = p.part_id "
+                + "LEFT JOIN [spec_psu] spsu ON spsu.part_id = p.part_id "
+                + "LEFT JOIN [spec_case] scase ON scase.part_id = p.part_id "
+                + "LEFT JOIN [spec_cooler] scooler ON scooler.part_id = p.part_id "
                 + "WHERE p.status = 'ACTIVE' ");
 
         List<Object> params = new ArrayList<>();
@@ -145,6 +161,54 @@ public class ProductService {
         if (minVramGb != null && minVramGb > 0) {
             sql.append("AND svga.vram_capacity_gb >= ? ");
             params.add(minVramGb);
+        }
+        if (minCores != null && minCores > 0) {
+            sql.append("AND scpu.cores >= ? ");
+            params.add(minCores);
+        }
+        if (minThreads != null && minThreads > 0) {
+            sql.append("AND scpu.threads >= ? ");
+            params.add(minThreads);
+        }
+        if (minBaseClockGhz != null && minBaseClockGhz > 0) {
+            sql.append("AND scpu.base_clock_ghz >= ? ");
+            params.add(minBaseClockGhz);
+        }
+        if (minBoostClockGhz != null && minBoostClockGhz > 0) {
+            sql.append("AND scpu.boost_clock_ghz >= ? ");
+            params.add(minBoostClockGhz);
+        }
+        if (minRamBusMhz != null && minRamBusMhz > 0) {
+            sql.append("AND sram.bus_speed_mhz >= ? ");
+            params.add(minRamBusMhz);
+        }
+        if (minGamingScore != null && minGamingScore > 0) {
+            sql.append("AND COALESCE(p.gaming_performance_score, 0) >= ? ");
+            params.add(minGamingScore);
+        }
+        if (maxVgaTgpWatts != null && maxVgaTgpWatts > 0) {
+            sql.append("AND svga.tgp_watts <= ? ");
+            params.add(maxVgaTgpWatts);
+        }
+        if (minStorageGb != null && minStorageGb > 0) {
+            sql.append("AND sstorage.storage_type = 'SSD' AND sstorage.capacity_gb >= ? ");
+            params.add(minStorageGb);
+        }
+        if (storageInterface != null && !storageInterface.trim().isEmpty()) {
+            sql.append("AND sstorage.storage_type = 'SSD' AND sstorage.interface LIKE ? ");
+            params.add("%" + storageInterface.trim() + "%");
+        }
+        if (minPsuWattage != null && minPsuWattage > 0) {
+            sql.append("AND spsu.wattage >= ? ");
+            params.add(minPsuWattage);
+        }
+        if (caseSize != null && !caseSize.trim().isEmpty()) {
+            sql.append("AND (',' + LOWER(REPLACE(scase.supported_motherboards, ' ', '')) + ',') LIKE ? ");
+            params.add("%," + caseSize.trim().toLowerCase().replace(" ", "") + ",%");
+        }
+        if (coolerType != null && !coolerType.trim().isEmpty()) {
+            sql.append("AND UPPER(scooler.cooler_type) = UPPER(?) ");
+            params.add(coolerType.trim());
         }
 
         // Whitelist cột sắp xếp để tránh SQL injection; khi tìm từ khóa thì ưu tiên khớp tên/mã/hãng trước mô tả

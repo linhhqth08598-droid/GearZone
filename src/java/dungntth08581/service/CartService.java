@@ -453,6 +453,48 @@ public class CartService {
         }
     }
 
+
+    /** Th?m nhi?u linh ki?n trong c?ng transaction; l?i m?t m?n s? rollback to?n b? batch. */
+    public String addParts(int userId, List<Integer> partIds) {
+        if (userId <= 0 || partIds == null || partIds.isEmpty()) {
+            return "Danh s?ch linh ki?n c?n th?m v?o gi? kh?ng h?p l?!";
+        }
+        java.util.LinkedHashSet<Integer> uniqueIds = new java.util.LinkedHashSet<>();
+        for (Integer id : partIds) {
+            if (id == null || id <= 0) return "M? linh ki?n kh?ng h?p l?!";
+            uniqueIds.add(id);
+        }
+        try (Connection con = DBConnect.getConnection()) {
+            con.setAutoCommit(false);
+            try {
+                for (Integer partId : uniqueIds) {
+                    try (PreparedStatement ps = con.prepareStatement(
+                            "SELECT status FROM parts WITH (UPDLOCK, HOLDLOCK) WHERE part_id = ?")) {
+                        ps.setInt(1, partId);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (!rs.next() || !"ACTIVE".equals(rs.getString(1))) {
+                                throw new SQLException("Linh ki?n #" + partId + " kh?ng c?n ???c b?n.");
+                            }
+                        }
+                    }
+                }
+                for (Integer partId : uniqueIds) {
+                    upsert(con, userId, partId, 1);
+                }
+                con.commit();
+                return null;
+            } catch (Exception e) {
+                con.rollback();
+                throw e;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return e.getMessage() == null || e.getMessage().isBlank()
+                    ? "Kh?ng th? th?m to?n b? linh ki?n v?o gi? h?ng; m?i thay ??i ?? ???c ho?n t?c."
+                    : e.getMessage();
+        }
+    }
+
     /**
      * Kiểm tra hợp lệ món "Mua ngay" để thanh toán riêng lẻ mà không lẫn các món đang giữ trong giỏ hàng.
      */

@@ -84,6 +84,18 @@ public class UserService {
         return "Xảy ra lỗi khi cập nhật trạng thái xác thực!";
     }
 
+    /** UC 7: Đổi mật khẩu khi người dùng đã đăng nhập. */
+    public String changePassword(int userId, String currentPassword, String newPassword, String confirmPassword) {
+        if (Validator.isBlank(currentPassword)) return "Vui lòng nhập mật khẩu hiện tại!";
+        if (!Validator.isStrongPassword(newPassword)) return "Mật khẩu mới tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và số!";
+        if (!newPassword.equals(confirmPassword)) return "Mật khẩu xác nhận không khớp!";
+        if (currentPassword.equals(newPassword)) return "Mật khẩu mới phải khác mật khẩu hiện tại!";
+        Users current = usersDAO.findById(userId);
+        if (current == null) return "Tài khoản không tồn tại!";
+        if (!PasswordHasher.verify(currentPassword, current.getPasswordHash())) return "Mật khẩu hiện tại không chính xác!";
+        return usersDAO.updatePassword(userId, PasswordHasher.hash(newPassword)) ? null : "Không thể cập nhật mật khẩu lúc này, vui lòng thử lại!";
+    }
+
     public String updateAvatar(int userId, String avatarUrl) {
         return usersDAO.updateAvatar(userId, avatarUrl) ? null : "Lỗi cập nhật ảnh đại diện!";
     }
@@ -247,12 +259,29 @@ public class UserService {
     }
 
     private String validateRoleIds(List<Integer> roleIds) {
+        List<Roles> allRoles = rolesDAO.getAll();
         List<Integer> valid = new ArrayList<>();
-        for (Roles r : rolesDAO.getAll()) valid.add(r.getRoleId());
+        List<String> selectedStaffRoles = new ArrayList<>();
+        for (Roles r : allRoles) valid.add(r.getRoleId());
         for (Integer id : roleIds) {
             if (!valid.contains(id)) return "Vai trò được chọn không hợp lệ!";
+            for (Roles r : allRoles) {
+                if (r.getRoleId() == id && isStaffRoleCode(r.getRoleCode())) {
+                    selectedStaffRoles.add(r.getRoleCode());
+                    break;
+                }
+            }
+        }
+        // Một tài khoản chỉ có một vai trò nhân viên để tránh cộng dồn quyền giữa các nhóm.
+        if (selectedStaffRoles.size() > 1) {
+            return "Mỗi nhân viên chỉ được gán một vai trò nhân viên (không kết hợp STAFF chung với nhóm chuyên môn)!";
         }
         return null;
+    }
+
+    private boolean isStaffRoleCode(String code) {
+        return "STAFF".equals(code) || "SALES".equals(code) || "WAREHOUSE".equals(code)
+                || "TECHNICIAN".equals(code) || "CONSULTANT".equals(code) || "CSKH".equals(code);
     }
 
     private String generateTempPassword() {

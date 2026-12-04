@@ -27,7 +27,8 @@ public class BuildApiServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         response.setContentType("application/json;charset=UTF-8");
-        try (PrintWriter out = response.getWriter()) {
+        try {
+            PrintWriter out = response.getWriter();
             if ("/parts".equals(request.getPathInfo())) {
                 int categoryId = Integer.parseInt(request.getParameter("categoryId"));
                 List<Parts> parts = catalog.findAvailable(categoryId, request.getParameter("q"), 20);
@@ -63,6 +64,7 @@ public class BuildApiServlet extends HttpServlet {
             response.setStatus(HttpServletResponse.SC_NOT_FOUND);
             out.print("{\"error\":\"Không tìm thấy API\"}");
         } catch (Exception e) {
+            if (!response.isCommitted()) response.resetBuffer();
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             response.getWriter().print("{\"error\":\"" + escape(e.getMessage()) + "\"}");
         }
@@ -71,7 +73,8 @@ public class BuildApiServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         response.setContentType("application/json;charset=UTF-8");
-        try (PrintWriter out = response.getWriter()) {
+        try {
+            PrintWriter out = response.getWriter();
             int buildId = intParameter(request, "buildId");
             requireAccess(request, buildId);
             String path = request.getPathInfo();
@@ -120,6 +123,7 @@ public class BuildApiServlet extends HttpServlet {
             response.setStatus(HttpServletResponse.SC_NOT_FOUND);
             out.print("{\"error\":\"Không tìm thấy API\"}");
         } catch (Exception e) {
+            if (!response.isCommitted()) response.resetBuffer();
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             response.getWriter().print("{\"error\":\"" + escape(e.getMessage()) + "\"}");
         }
@@ -172,6 +176,8 @@ public class BuildApiServlet extends HttpServlet {
             json.append("{\"categoryId\":").append(entry.getKey()).append(",\"amount\":").append(entry.getValue()).append('}');
         }
         json.append("],\"inventoryReady\":").append(inventoryReady).append(",\"compatibility\":{\"compatible\":").append(result.isCompatible())
+            .append(",\"estimatedSystemWattage\":").append(result.getEstimatedSystemWattage())
+            .append(",\"recommendedPsuWattage\":").append(result.getRecommendedPsuWattage())
             .append(",\"errors\":").append(stringArray(result.getErrors()))
             .append(",\"warnings\":").append(stringArray(result.getWarnings())).append("}}");
         return json.toString();

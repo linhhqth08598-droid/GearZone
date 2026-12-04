@@ -60,6 +60,11 @@ public class AdminAuthFilter implements Filter {
         AREA.put("/admin/export-report", "REPORT");
     }
 
+    /** Các vai trò nhân viên được phép vào khu vực quản trị; quyền thực tế vẫn do permission quyết định. */
+    private static final Set<String> STAFF_ROLE_CODES = Set.of(
+            "STAFF", "SALES", "WAREHOUSE", "TECHNICIAN", "CONSULTANT", "CSKH"
+    );
+
     /** Chỉ ADMIN / OWNER được vào. */
     private static final String[] FULL_ACCESS_ONLY = {"/admin/users", "/admin/roles", "/admin/audit-logs"};
 
@@ -94,7 +99,8 @@ public class AdminAuthFilter implements Filter {
         session.setAttribute("userPermissions", permissions);
 
         boolean fullAccess = roles.contains("ADMIN") || roles.contains("OWNER");
-        boolean isStaff = roles.contains("STAFF");
+        // Hỗ trợ 5 nhóm nhân viên riêng theo UC328-332; không tự cộng quyền STAFF chung.
+        boolean isStaff = roles.stream().anyMatch(STAFF_ROLE_CODES::contains);
 
         if (!fullAccess && !isStaff) {
             res.sendError(HttpServletResponse.SC_FORBIDDEN, "Bạn không có quyền truy cập khu vực quản trị.");

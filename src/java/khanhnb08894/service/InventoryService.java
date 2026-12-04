@@ -31,6 +31,16 @@ public class InventoryService {
         return transactionsDAO.getAll();
     }
 
+    /** UC 205: bật lại trạng thái kinh doanh khi linh kiện còn tồn kho. */
+    public boolean updateAvailabilityStatus(int partId) throws SQLException {
+        if (partId <= 0) return false;
+        String sql = "UPDATE inventory SET status = 'ACTIVE', updated_at = SYSDATETIME() WHERE part_id = ? AND stock_quantity > 0";
+        try (Connection con = DBConnect.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, partId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
     /** Tồn khả dụng = tồn kho - đang giữ (0 nếu chưa có dòng tồn kho). */
     public int getAvailable(Connection con, int partId) throws SQLException {
         try (PreparedStatement ps = con.prepareStatement("SELECT stock_quantity - reserved_quantity FROM inventory WHERE part_id = ?")) {

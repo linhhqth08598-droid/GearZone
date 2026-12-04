@@ -93,6 +93,24 @@
                     <label class="form-label fw-semibold">VRAM tối thiểu (GB)</label>
                     <input type="number" name="vramGb" value="<c:out value='${param.vramGb}'/>" class="form-control" min="1" max="64" placeholder="VD: 8">
                 </div>
+                <details class="col-12 border rounded-3 p-3">
+                    <summary class="fw-semibold">Lọc thông số kỹ thuật chuyên sâu (CPU, RAM, VGA, SSD, PSU, Case, tản nhiệt)</summary>
+                    <div class="row g-3 mt-1">
+                        <div class="col-md-3"><label class="form-label">CPU: số nhân tối thiểu</label><input type="number" name="minCores" min="1" max="128" value="<c:out value='${param.minCores}'/>" class="form-control" placeholder="VD: 8"></div>
+                        <div class="col-md-3"><label class="form-label">CPU: số luồng tối thiểu</label><input type="number" name="minThreads" min="1" max="256" value="<c:out value='${param.minThreads}'/>" class="form-control" placeholder="VD: 16"></div>
+                        <div class="col-md-3"><label class="form-label">CPU: xung cơ bản tối thiểu (GHz)</label><input type="number" name="minBaseClockGhz" min="0.1" max="10" step="0.1" value="<c:out value='${param.minBaseClockGhz}'/>" class="form-control" placeholder="VD: 3.0"></div>
+                        <div class="col-md-3"><label class="form-label">CPU: xung boost tối thiểu (GHz)</label><input type="number" name="minBoostClockGhz" min="0.1" max="10" step="0.1" value="<c:out value='${param.minBoostClockGhz}'/>" class="form-control" placeholder="VD: 4.5"></div>
+                        <div class="col-md-3"><label class="form-label">RAM: bus tối thiểu (MHz)</label><input type="number" name="minRamBusMhz" min="1" max="20000" value="<c:out value='${param.minRamBusMhz}'/>" class="form-control" placeholder="VD: 3200"></div>
+                        <div class="col-md-3"><label class="form-label">Hiệu năng Gaming tối thiểu (điểm)</label><input type="number" name="minGamingScore" min="1" max="100" value="<c:out value='${param.minGamingScore}'/>" class="form-control" placeholder="VD: 70"></div>
+                        <div class="col-md-3"><label class="form-label">VGA: điện năng tối đa (W)</label><input type="number" name="maxVgaTgpWatts" min="1" max="2000" value="<c:out value='${param.maxVgaTgpWatts}'/>" class="form-control" placeholder="VD: 250"></div>
+                        <div class="col-md-3"><label class="form-label">SSD: dung lượng tối thiểu (GB)</label><input type="number" name="minStorageGb" min="1" max="100000" value="<c:out value='${param.minStorageGb}'/>" class="form-control" placeholder="VD: 1000"></div>
+                        <div class="col-md-3"><label class="form-label">SSD: chuẩn giao tiếp</label><input type="text" name="storageInterface" value="<c:out value='${param.storageInterface}'/>" class="form-control" placeholder="NVMe, SATA III..."></div>
+                        <div class="col-md-3"><label class="form-label">PSU: công suất tối thiểu (W)</label><input type="number" name="minPsuWattage" min="1" max="5000" value="<c:out value='${param.minPsuWattage}'/>" class="form-control" placeholder="VD: 650"></div>
+                        <div class="col-md-3"><label class="form-label">Case: chuẩn mainboard hỗ trợ</label><select name="caseSize" class="form-select"><option value="">Tất cả</option><option value="ATX" ${param.caseSize == 'ATX' ? 'selected' : ''}>ATX</option><option value="M-ATX" ${param.caseSize == 'M-ATX' ? 'selected' : ''}>M-ATX</option><option value="ITX" ${param.caseSize == 'ITX' ? 'selected' : ''}>ITX (Mini-ITX)</option><option value="E-ATX" ${param.caseSize == 'E-ATX' ? 'selected' : ''}>E-ATX</option></select></div>
+                        <div class="col-md-3"><label class="form-label">Loại tản nhiệt</label><select name="coolerType" class="form-select"><option value="">Tất cả</option><option value="AIR" ${param.coolerType == 'AIR' ? 'selected' : ''}>Tản khí</option><option value="AIO_LIQUID" ${param.coolerType == 'AIO_LIQUID' ? 'selected' : ''}>Tản nước AIO</option></select></div>
+                    </div>
+                </details>
+
                 <div class="col-md-4 d-flex align-items-center gap-4 pb-1">
                     <div class="form-check m-0">
                         <input class="form-check-input" type="checkbox" name="inStock" value="1" id="inStockChk" ${param.inStock == '1' || param.inStock == 'true' ? 'checked' : ''}>

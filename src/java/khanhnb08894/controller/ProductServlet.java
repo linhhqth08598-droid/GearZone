@@ -143,12 +143,27 @@ public class ProductServlet extends HttpServlet {
             String ramDdr = trimOrNull(request.getParameter("ramDdr"));
             Integer ramCapacityGb = parsePosInt(request.getParameter("ramGb"));
             Integer minVramGb = parsePosInt(request.getParameter("vramGb"));
+            Integer minCores = parsePosInt(request.getParameter("minCores"));
+            Integer minThreads = parsePosInt(request.getParameter("minThreads"));
+            Double minBaseClockGhz = parsePosDouble(request.getParameter("minBaseClockGhz"));
+            Double minBoostClockGhz = parsePosDouble(request.getParameter("minBoostClockGhz"));
+            Integer minRamBusMhz = parsePosInt(request.getParameter("minRamBusMhz"));
+            Integer minGamingScore = parsePosInt(request.getParameter("minGamingScore"));
+            Integer maxVgaTgpWatts = parsePosInt(request.getParameter("maxVgaTgpWatts"));
+            Integer minStorageGb = parsePosInt(request.getParameter("minStorageGb"));
+            String storageInterface = trimOrNull(request.getParameter("storageInterface"));
+            Integer minPsuWattage = parsePosInt(request.getParameter("minPsuWattage"));
+            String caseSize = allowedFilter(request.getParameter("caseSize"), "ATX", "M-ATX", "ITX", "E-ATX");
+            String coolerType = allowedFilter(request.getParameter("coolerType"), "AIR", "AIO_LIQUID");
             String sortBy = trimOrNull(request.getParameter("sort"));
 
             List<Parts> filtered = productService.filterAndSortParts(
                     categoryId, brandId, minPrice, maxPrice, kw,
                     inStockOnly, saleOnly, minRating, socket, chipset,
-                    ramDdr, ramCapacityGb, minVramGb, sortBy);
+                    ramDdr, ramCapacityGb, minVramGb, minCores, minThreads,
+                    minBaseClockGhz, minBoostClockGhz, minRamBusMhz, minGamingScore,
+                    maxVgaTgpWatts, minStorageGb, storageInterface, minPsuWattage,
+                    caseSize, coolerType, sortBy);
 
             Integer pageSizeParam = parsePosInt(request.getParameter("pageSize"));
             int pageSize = pageSizeParam != null ? Math.min(pageSizeParam, 100) : Constants.DEFAULT_PAGE_SIZE;
@@ -165,7 +180,10 @@ public class ProductServlet extends HttpServlet {
                     request.getContextPath() + "/product",
                     categoryId, brandId, minPrice, maxPrice, kw,
                     inStockOnly, saleOnly, minRating, socket, chipset,
-                    ramDdr, ramCapacityGb, minVramGb, sortBy));
+                    ramDdr, ramCapacityGb, minVramGb, minCores, minThreads,
+                    minBaseClockGhz, minBoostClockGhz, minRamBusMhz, minGamingScore,
+                    maxVgaTgpWatts, minStorageGb, storageInterface, minPsuWattage,
+                    caseSize, coolerType, sortBy));
             request.setAttribute("specSummaries", specService.getSummaries());
             request.getRequestDispatcher("/views/khanhnb08894/product/list.jsp").forward(request, response);
         }
@@ -174,7 +192,10 @@ public class ProductServlet extends HttpServlet {
     private String buildPaginationBaseUrl(
             String base, Integer categoryId, Integer brandId, Double minPrice, Double maxPrice,
             String kw, boolean inStockOnly, boolean saleOnly, Double minRating,
-            String socket, String chipset, String ramDdr, Integer ramCapacityGb, Integer minVramGb, String sortBy) {
+            String socket, String chipset, String ramDdr, Integer ramCapacityGb, Integer minVramGb,
+            Integer minCores, Integer minThreads, Double minBaseClockGhz, Double minBoostClockGhz,
+            Integer minRamBusMhz, Integer minGamingScore, Integer maxVgaTgpWatts, Integer minStorageGb,
+            String storageInterface, Integer minPsuWattage, String caseSize, String coolerType, String sortBy) {
         StringBuilder sb = new StringBuilder(base).append("?");
         appendParam(sb, "categoryId", categoryId);
         appendParam(sb, "brandId", brandId);
@@ -193,6 +214,18 @@ public class ProductServlet extends HttpServlet {
         appendParam(sb, "ramDdr", ramDdr);
         appendParam(sb, "ramGb", ramCapacityGb);
         appendParam(sb, "vramGb", minVramGb);
+        appendParam(sb, "minCores", minCores);
+        appendParam(sb, "minThreads", minThreads);
+        appendParam(sb, "minBaseClockGhz", minBaseClockGhz);
+        appendParam(sb, "minBoostClockGhz", minBoostClockGhz);
+        appendParam(sb, "minRamBusMhz", minRamBusMhz);
+        appendParam(sb, "minGamingScore", minGamingScore);
+        appendParam(sb, "maxVgaTgpWatts", maxVgaTgpWatts);
+        appendParam(sb, "minStorageGb", minStorageGb);
+        appendParam(sb, "storageInterface", storageInterface);
+        appendParam(sb, "minPsuWattage", minPsuWattage);
+        appendParam(sb, "caseSize", caseSize);
+        appendParam(sb, "coolerType", coolerType);
         appendParam(sb, "sort", sortBy);
         if (sb.charAt(sb.length() - 1) == '?') {
             sb.append("page=");
@@ -238,6 +271,15 @@ public class ProductServlet extends HttpServlet {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    private String allowedFilter(String raw, String... allowed) {
+        String value = trimOrNull(raw);
+        if (value == null) return null;
+        for (String candidate : allowed) {
+            if (candidate.equalsIgnoreCase(value)) return candidate;
+        }
+        return null;
     }
 
     private String trimOrNull(String raw) {

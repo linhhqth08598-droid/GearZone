@@ -83,7 +83,8 @@
                         <th>Khả dụng</th>
                         <th>Hỏng / Lỗi</th>
                         <th>Ngưỡng báo</th>
-                        <th class="text-center">Trạng thái</th>
+                        <th class="text-center">Tình trạng tồn</th>
+                        <th class="text-center">Trạng thái kho / cập nhật</th>
                         <th class="text-center">Serial</th>
                     </tr>
                 </thead>
@@ -115,6 +116,19 @@
                                 </c:choose>
                             </td>
                             <td class="text-center text-nowrap">
+                                <c:choose>
+                                    <c:when test="${item.status == 'ACTIVE'}"><span class="badge bg-success">ACTIVE</span></c:when>
+                                    <c:otherwise><span class="badge bg-secondary"><c:out value="${item.status}"/></span></c:otherwise>
+                                </c:choose>
+                                <form action="${pageContext.request.contextPath}/admin/inventory" method="POST" class="mt-1">
+                                    <input type="hidden" name="action" value="updateAvailabilityStatus">
+                                    <input type="hidden" name="partId" value="${item.partId}">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary" ${item.stockQuantity <= 0 ? 'disabled' : ''}>
+                                        <i class="fas fa-sync-alt me-1"></i>Cập nhật còn hàng
+                                    </button>
+                                </form>
+                            </td>
+                            <td class="text-center text-nowrap">
                                 <a class="btn btn-sm btn-outline-dark" href="${pageContext.request.contextPath}/admin/part-serials?partId=${item.partId}">
                                     <i class="fas fa-barcode"></i> Xem Serial
                                 </a>
@@ -122,7 +136,7 @@
                         </tr>
                     </c:forEach>
                     <c:if test="${empty inventoryList}">
-                        <tr><td colspan="9" class="text-center text-muted py-4">Chưa có dữ liệu tồn kho.</td></tr>
+                        <tr><td colspan="10" class="text-center text-muted py-4">Chưa có dữ liệu tồn kho.</td></tr>
                     </c:if>
                 </tbody>
             </table>

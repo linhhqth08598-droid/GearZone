@@ -121,7 +121,7 @@ public class ExcelExportUtil {
             }
             sb.append("</row>");
 
-            boolean[] isNumericCol = detectNumericColumns(dataRows);
+            boolean[] isNumericCol = detectNumericColumns(dataRows, headers.length);
             int r = 2;
 
             if (dateColIdx != -1) {
@@ -271,12 +271,14 @@ public class ExcelExportUtil {
               || h.contains("mã đơn") || h.contains("ngày") || h.contains("thời gian"));
     }
 
-    private static boolean[] detectNumericColumns(List<Object[]> rows) {
-        if (rows.isEmpty()) return new boolean[0];
-        int cols = rows.get(0).length;
-        boolean[] res = new boolean[cols];
+    private static boolean[] detectNumericColumns(List<Object[]> rows, int columnCount) {
+        // Keep the header width even when the query returns no data rows.
+        // Otherwise ExcelExportUtil.build() indexes an empty style array and throws
+        // ArrayIndexOutOfBoundsException while preparing the empty worksheet.
+        boolean[] res = new boolean[Math.max(0, columnCount)];
         for (Object[] row : rows) {
-            for (int i = 0; i < row.length; i++) {
+            int limit = Math.min(row.length, res.length);
+            for (int i = 0; i < limit; i++) {
                 if (row[i] instanceof Number) res[i] = true;
             }
         }

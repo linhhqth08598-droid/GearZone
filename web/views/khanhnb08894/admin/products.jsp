@@ -382,6 +382,8 @@
                             <div class="col-md-3"><input type="text" name="formFactor" placeholder="M.2 2280 / 2.5 / 3.5" class="form-control form-control-sm"/></div>
                             <div class="col-md-3"><input type="text" name="interface" placeholder="NVMe / SATA III" class="form-control form-control-sm"/></div>
                             <div class="col-md-3"><input type="number" name="capacityGb" placeholder="Dung lượng (GB)" class="form-control form-control-sm"/></div>
+                            <div class="col-md-3"><input type="number" name="readSpeedMbps" placeholder="Read speed (MB/s)" min="0" class="form-control form-control-sm"/></div>
+                            <div class="col-md-3"><input type="number" name="writeSpeedMbps" placeholder="Write speed (MB/s)" min="0" class="form-control form-control-sm"/></div>
                         </div>
                     </div>
 
@@ -391,6 +393,10 @@
                             <div class="col-md-4"><input type="number" name="wattage" placeholder="Công suất (W)" class="form-control form-control-sm"/></div>
                             <div class="col-md-4"><input type="text" name="efficiencyRating" placeholder="Chứng nhận (80 Plus...)" class="form-control form-control-sm"/></div>
                             <div class="col-md-4"><input type="text" name="modularType" placeholder="Kiểu cáp (Full Modular...)" class="form-control form-control-sm"/></div>
+                            <div class="col-md-3"><input type="number" name="pcieConnectorsCount" placeholder="PCIe connectors" min="0" class="form-control form-control-sm"/></div>
+                            <div class="col-md-3"><input type="number" name="epsConnectorsCount" placeholder="EPS connectors" min="1" class="form-control form-control-sm"/></div>
+                            <div class="col-md-3"><input type="text" name="formFactor" placeholder="Form factor (ATX/SFX...)" class="form-control form-control-sm"/></div>
+                            <div class="col-md-3 d-flex align-items-center"><input type="checkbox" name="has12vhpwr" value="true" class="form-check-input me-2"/><label class="form-check-label">12VHPWR</label></div>
                         </div>
                     </div>
 
@@ -516,7 +522,13 @@
             var sec = document.getElementById(sectionId);
             if (!sec) return;
             var inp = sec.querySelector('input[name="' + fieldName + '"]');
-            if (inp) inp.value = val;
+            if (inp) {
+                if (inp.type === 'checkbox') {
+                    inp.checked = (val === true || val === 'true' || val === '1');
+                } else {
+                    inp.value = val;
+                }
+            }
         };
 
         setVal('editCpuSpecs', 'socketId', spec.socket_id);
@@ -564,10 +576,16 @@
         setVal('editStorageSpecs', 'formFactor', spec.form_factor);
         setVal('editStorageSpecs', 'interface', spec.interface);
         setVal('editStorageSpecs', 'capacityGb', spec.capacity_gb);
+        setVal('editStorageSpecs', 'readSpeedMbps', spec.read_speed_mbps);
+        setVal('editStorageSpecs', 'writeSpeedMbps', spec.write_speed_mbps);
 
         setVal('editPsuSpecs', 'wattage', spec.wattage);
         setVal('editPsuSpecs', 'efficiencyRating', spec.efficiency_rating);
         setVal('editPsuSpecs', 'modularType', spec.modularity);
+        setVal('editPsuSpecs', 'pcieConnectorsCount', spec.pcie_connectors_count);
+        setVal('editPsuSpecs', 'has12vhpwr', spec.has_12vhpwr);
+        setVal('editPsuSpecs', 'epsConnectorsCount', spec.eps_connectors_count);
+        setVal('editPsuSpecs', 'formFactor', spec.form_factor);
 
         setVal('editCaseSpecs', 'caseFormFactor', spec.supported_motherboards);
         setVal('editCaseSpecs', 'maxVgaLengthMm', spec.max_vga_length_mm);

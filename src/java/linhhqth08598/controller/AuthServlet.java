@@ -1,6 +1,7 @@
 package linhhqth08598.controller;
 
 import fourSome.model.Users;
+import fourSome.util.Validator;
 import linhhqth08598.dao.RolePermissionsDAO;
 import linhhqth08598.dao.UserRolesDAO;
 import linhhqth08598.service.AuthService;
@@ -338,22 +339,18 @@ public class AuthServlet extends HttpServlet {
 
         String otp = request.getParameter("otp");
         String newPassword = request.getParameter("newPassword");
+        String confirmNewPassword = request.getParameter("confirmNewPassword");
 
-        if (otp == null || otp.trim().isEmpty() || otp.length() < 6) {
-            request.setAttribute("error", "Vui lòng nhập đầy đủ 6 số mã OTP!");
-            request.setAttribute("email", email);
-
-            Object expiry = request.getSession().getAttribute("otp_expiry");
-            if (expiry != null) {
-                request.setAttribute("expiresAt", expiry);
-            } else {
-                request.setAttribute("expiresAt", System.currentTimeMillis() + (5 * 60 * 1000));
-            }
-            request.getRequestDispatcher("/views/linhhqth08598/auth/resetPW.jsp").forward(request, response);
-            return;
+        String error = null;
+        if (otp == null || !otp.matches("\\d{6}")) {
+            error = "Vui lòng nhập đúng mã OTP gồm 6 chữ số!";
+        } else if (!Validator.isStrongPassword(newPassword)) {
+            error = "Mật khẩu mới phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường và chữ số.";
+        } else if (!java.util.Objects.equals(newPassword, confirmNewPassword)) {
+            error = "Mật khẩu xác nhận không khớp!";
+        } else {
+            error = authService.resetPassword(email, otp, newPassword);
         }
-
-        String error = authService.resetPassword(email, otp, newPassword);
 
         if (error == null) {
             request.getSession().removeAttribute("reset_email");

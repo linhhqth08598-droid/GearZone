@@ -4,6 +4,7 @@ import fourSome.model.Users;
 import fourSome.model.Roles;
 import fourSome.model.UserVerifications;
 import fourSome.util.PasswordHasher;
+import fourSome.util.Validator;
 import fourSome.util.EmailUtil;
 import fourSome.util.OTPGenerator;
 import linhhqth08598.dao.UsersDAO;
@@ -97,6 +98,12 @@ public class AuthService {
     }
 
     public String resetPassword(String email, String otp, String newPassword) {
+        if (!Validator.isStrongPassword(newPassword)) {
+            return "Mật khẩu mới phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường và chữ số.";
+        }
+        if (otp == null || !otp.matches("\\d{6}")) {
+            return "Mã OTP phải gồm đúng 6 chữ số.";
+        }
         Users user = usersDAO.findByEmail(email);
         if (user == null) {
             return "Người dùng không hợp lệ!";

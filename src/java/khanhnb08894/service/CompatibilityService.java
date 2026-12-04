@@ -47,19 +47,35 @@ public class CompatibilityService {
             ps.setInt(1, partId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    String raw = ((rs.getString("category_code") != null ? rs.getString("category_code") : "")
-                            + " " + (rs.getString("category_name") != null ? rs.getString("category_name") : ""))
+                    String code = rs.getString("category_code");
+                    String normalizedCode = code == null ? "" : code.trim().toUpperCase();
+                    // Ưu tiên mã danh mục chính xác để "Tản nhiệt CPU" không bị nhận nhầm là slot CPU.
+                    switch (normalizedCode) {
+                        case "CPU": return "cpu";
+                        case "MAINBOARD": return "main";
+                        case "RAM": return "ram";
+                        case "VGA": return "vga";
+                        case "SSD": return "ssd";
+                        case "HDD": return "hdd";
+                        case "PSU": return "psu";
+                        case "CASE": return "case";
+                        case "COOLER": return "cooler";
+                        case "MONITOR": return "monitor";
+                        default: break;
+                    }
+                    String raw = ((code != null ? code : "") + " "
+                            + (rs.getString("category_name") != null ? rs.getString("category_name") : ""))
                             .toUpperCase();
-                    if (raw.contains("CPU")) return "cpu";
-                    if (raw.contains("MAIN") || raw.contains("BOARD")) return "main";
+                    if (raw.contains("COOLER") || raw.contains("FAN") || raw.contains("TẢN") || raw.contains("TAN")) return "cooler";
+                    if (raw.contains("CPU") || raw.contains("VI XỬ LÝ") || raw.contains("PROCESSOR")) return "cpu";
+                    if (raw.contains("MAIN") || raw.contains("BOARD") || raw.contains("MẠCH CHỦ")) return "main";
                     if (raw.contains("RAM")) return "ram";
                     if (raw.contains("VGA") || raw.contains("GPU") || raw.contains("GRAPH")) return "vga";
                     if (raw.contains("HDD")) return "hdd";
                     if (raw.contains("SSD") || raw.contains("NVME") || raw.contains("STORAGE")) return "ssd";
                     if (raw.contains("PSU") || raw.contains("POWER")) return "psu";
                     if (raw.contains("CASE")) return "case";
-                    if (raw.contains("COOLER") || raw.contains("FAN") || raw.contains("TAN")) return "cooler";
-                    if (raw.contains("MONITOR") || raw.contains("MAN")) return "monitor";
+                    if (raw.contains("MONITOR") || raw.contains("MÀN") || raw.contains("MAN")) return "monitor";
                 }
             }
         }
@@ -116,6 +132,18 @@ public class CompatibilityService {
             StorageInfo hdd = hddId > 0 ? loadStorage(conn, hddId) : null;
             MonitorInfo monitor = monitorId > 0 ? loadMonitor(conn, monitorId) : null;
 
+            // Không được coi linh kiện không tồn tại/thiếu spec là tương thích.
+            if (cpuId > 0 && cpu == null) result.addError("Không tìm thấy CPU hoặc CPU chưa có thông số kỹ thuật để kiểm tra.");
+            if (mainId > 0 && main == null) result.addError("Không tìm thấy Mainboard hoặc Mainboard chưa có thông số kỹ thuật để kiểm tra.");
+            if (ramId > 0 && ram == null) result.addError("Không tìm thấy RAM hoặc RAM chưa có thông số kỹ thuật để kiểm tra.");
+            if (vgaId > 0 && vga == null) result.addError("Không tìm thấy VGA hoặc VGA chưa có thông số kỹ thuật để kiểm tra.");
+            if (psuId > 0 && psu == null) result.addError("Không tìm thấy PSU hoặc PSU chưa có thông số kỹ thuật để kiểm tra.");
+            if (caseId > 0 && pcCase == null) result.addError("Không tìm thấy Case hoặc Case chưa có thông số kỹ thuật để kiểm tra.");
+            if (coolerId > 0 && cooler == null) result.addError("Không tìm thấy tản nhiệt hoặc tản nhiệt chưa có thông số kỹ thuật để kiểm tra.");
+            if (ssdId > 0 && ssd == null) result.addError("Không tìm thấy SSD hoặc SSD chưa có thông số kỹ thuật để kiểm tra.");
+            if (hddId > 0 && hdd == null) result.addError("Không tìm thấy HDD hoặc HDD chưa có thông số kỹ thuật để kiểm tra.");
+            if (monitorId > 0 && monitor == null) result.addError("Không tìm thấy màn hình hoặc màn hình chưa có thông số kỹ thuật để kiểm tra.");
+
             // Áp dụng quy tắc cấu hình động từ bảng compatibility_rules (nếu có quy tắc ACTIVE tương ứng)
             applyDynamicCompatibilityRules(conn, cpu, main, ram, vga, psu, pcCase, cooler, ssd, monitor, result, loggedReasons);
 
@@ -127,7 +155,7 @@ public class CompatibilityService {
                     result.addError(msg);
                     loggedReasons.add(msg);
                 } else if (notBlank(cpu.generation) && notBlank(main.supportedCpuGenerations)
-                        && !containsIgnoreCase(main.supportedCpuGenerations, cpu.generation)) {
+                        && !supportsCpuGeneration(main.supportedCpuGenerations, cpu.generation)) {
                     String msg = "Mainboard (" + main.chipset + ") chỉ hỗ trợ CPU thế hệ: " + main.supportedCpuGenerations
                             + ", không hỗ trợ thế hệ " + cpu.generation + ".";
                     result.addError(msg);
@@ -212,7 +240,19 @@ public class CompatibilityService {
                 }
             }
 
-            // 7. Ổ cứng SSD/NVMe/SATA/HDD <-> Mainboard (UC 60-62)
+            // 7. Chuẩn PSU <-> Case (UC 55): chỉ so sánh khi cả hai phía có dữ liệu chuẩn xác.
+            if (psu != null && pcCase != null) {
+                if (!notBlank(psu.formFactor) || !notBlank(pcCase.supportedPsuFormFactors)) {
+                    result.addWarning("Chưa đủ dữ liệu chuẩn PSU hoặc Case để xác nhận khả năng lắp vừa.");
+                } else if (!matchFormFactor(psu.formFactor, pcCase.supportedPsuFormFactors)) {
+                    String msg = "Chuẩn PSU (" + psu.formFactor + ") không được Case hỗ trợ ("
+                            + pcCase.supportedPsuFormFactors + ").";
+                    result.addError(msg);
+                    loggedReasons.add(msg);
+                }
+            }
+
+            // 8. Ổ cứng SSD/NVMe/SATA/HDD <-> Mainboard (UC 60-62)
             if (main != null) {
                 int neededM2 = m2UsedCount;
                 int neededSata = sataUsedCount;
@@ -263,7 +303,7 @@ public class CompatibilityService {
             }
 
             // 8. Công suất PSU & đầu cấp nguồn (UC 55-59, 69)
-            if (psu != null && (cpu != null || vga != null)) {
+            if (cpu != null || vga != null) {
                 int systemWatt = (cpu != null ? cpu.tdpWatts : 0)
                         + (vga != null ? vga.tgpWatts : 0)
                         + 75; // phần nền: main, RAM, quạt, ổ cứng
@@ -271,6 +311,8 @@ public class CompatibilityService {
                 int recommendedByTdp = (int) Math.ceil(systemWatt * (1.0 + headroomPercent / 100.0));
                 int vgaRecPsu = vga != null ? vga.recommendedPsuWatts : 0;
                 int finalRecommended = Math.max(recommendedByTdp, vgaRecPsu);
+                result.setPowerEstimate(systemWatt, finalRecommended);
+                if (psu != null) {
 
                 if (psu.wattage < systemWatt) {
                     String sug = suggestPsu(conn, finalRecommended);
@@ -282,14 +324,53 @@ public class CompatibilityService {
                     result.addWarning("Nguồn PSU (" + psu.wattage + "W) thấp hơn mức khuyến nghị (" + finalRecommended + "W) cho cấu hình này." + sug);
                 }
 
-                // Kiểm tra đầu cấp nguồn VGA (12VHPWR / 8-pin PCIe)
+                // Kiểm tra đầu cấp nguồn VGA: nhận diện cả cách ghi 16-pin trong dữ liệu spec.
                 if (vga != null && notBlank(vga.powerConnectors)) {
-                    if (containsIgnoreCase(vga.powerConnectors, "12VHPWR") && !psu.has12vhpwr) {
-                        result.addWarning("VGA yêu cầu đầu cấp nguồn 12VHPWR, PSU hiện tại chưa có sẵn cổng 12VHPWR (cần dùng cáp chuyển).");
+                    boolean requires16Pin = containsIgnoreCase(vga.powerConnectors, "12VHPWR")
+                            || containsIgnoreCase(vga.powerConnectors, "16-pin")
+                            || containsIgnoreCase(vga.powerConnectors, "12V-2x6");
+                    if (requires16Pin && !psu.has12vhpwr) {
+                        // Adapter 16-pin thường cần tối thiểu 3 đầu PCIe 8-pin riêng.
+                        if (psu.pcieConnectorsCount < 3) {
+                            String msg = "VGA yêu cầu đầu 16-pin/12VHPWR nhưng PSU không có cổng 12VHPWR và chỉ có "
+                                    + psu.pcieConnectorsCount + " đầu PCIe 8-pin; không đủ đầu cho cáp chuyển (cần tối thiểu 3).";
+                            result.addError(msg);
+                            loggedReasons.add(msg);
+                        } else {
+                            result.addWarning("VGA yêu cầu đầu 16-pin/12VHPWR; PSU chưa có cổng native, cần dùng adapter 3x8-pin.");
+                        }
+                    } else if (!requires16Pin) {
+                        int required8Pin = required8PinCount(vga.powerConnectors);
+                        if (required8Pin > psu.pcieConnectorsCount) {
+                            String msg = "VGA cần " + required8Pin + " đầu PCIe 8-pin nhưng PSU chỉ có "
+                                    + psu.pcieConnectorsCount + " đầu.";
+                            result.addError(msg);
+                            loggedReasons.add(msg);
+                        }
+                    }
+                }
+
+                // Kiểm tra đầu EPS cấp nguồn CPU trên Mainboard.
+                if (main != null && notBlank(main.cpuPowerConnectors)) {
+                    int requiredEps = requiredEpsConnectorCount(main.cpuPowerConnectors);
+                    if (requiredEps > psu.epsConnectorsCount) {
+                        if (containsIgnoreCase(main.cpuPowerConnectors, "8+8")) {
+                            String msg = "Mainboard yêu cầu 2 đầu EPS 8-pin nhưng PSU chỉ có "
+                                    + psu.epsConnectorsCount + " đầu EPS.";
+                            result.addError(msg);
+                            loggedReasons.add(msg);
+                        } else if (psu.epsConnectorsCount == 0) {
+                            String msg = "Mainboard yêu cầu đầu EPS cấp nguồn CPU nhưng PSU không có đầu EPS phù hợp.";
+                            result.addError(msg);
+                            loggedReasons.add(msg);
+                        } else {
+                            result.addWarning("Mainboard có thêm đầu CPU 4-pin phụ; PSU chỉ có một đầu EPS 8-pin, nên không thể cắm đầu phụ.");
+                        }
                     }
                 }
             }
 
+                }
             // 9. Màn hình <-> VGA (UC 63-64: cổng HDMI / DisplayPort)
             if (monitor != null && vga != null) {
                 boolean hasCommonPort = (monitor.hdmiPorts > 0 && vga.hdmiPorts > 0)
@@ -355,6 +436,7 @@ public class CompatibilityService {
                 info.pcieGeneration = rs.getString("pcie_generation");
                 info.sataPortsCount = rs.getInt("sata_ports_count");
                 info.supportedCpuGenerations = rs.getString("supported_cpu_generations");
+                info.cpuPowerConnectors = rs.getString("cpu_power_connectors");
                 return info;
             }
         }
@@ -413,13 +495,14 @@ public class CompatibilityService {
     }
 
     private CaseInfo loadCase(Connection conn, int id) throws Exception {
-        String sql = "SELECT supported_motherboards, max_vga_length_mm, max_cpu_cooler_height_mm FROM spec_case WHERE part_id = ?";
+        String sql = "SELECT supported_motherboards, supported_psu_form_factors, max_vga_length_mm, max_cpu_cooler_height_mm FROM spec_case WHERE part_id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) return null;
                 CaseInfo info = new CaseInfo();
                 info.supportedMotherboards = rs.getString("supported_motherboards");
+                info.supportedPsuFormFactors = rs.getString("supported_psu_form_factors");
                 info.maxVgaLengthMm = rs.getInt("max_vga_length_mm");
                 info.maxCpuCoolerHeightMm = rs.getInt("max_cpu_cooler_height_mm");
                 return info;
@@ -592,11 +675,45 @@ public class CompatibilityService {
         } catch (Exception ignored) {}
     }
 
+    private boolean supportsCpuGeneration(String supportedGenerations, String cpuGeneration) {
+        if (!notBlank(supportedGenerations) || !notBlank(cpuGeneration)) return true;
+        if (containsIgnoreCase(supportedGenerations, cpuGeneration)) return true;
+
+        // Some rows store supported generations as "Ryzen 3000/4000/5000"
+        // while the CPU row stores one token such as "Ryzen 5000".
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\\d{2,4}").matcher(cpuGeneration);
+        while (matcher.find()) {
+            String generationNumber = matcher.group();
+            java.util.regex.Pattern token = java.util.regex.Pattern.compile(
+                    "(?<!\\d)" + java.util.regex.Pattern.quote(generationNumber) + "(?!\\d)");
+            if (token.matcher(supportedGenerations).find()) return true;
+        }
+        return false;
+    }
+    private int required8PinCount(String connectors) {
+        if (!notBlank(connectors)) return 0;
+        String value = connectors.toLowerCase().replace(" ", "");
+        if (value.contains("16-pin") || value.contains("12vhpwr") || value.contains("12v-2x6")) return 0;
+        int x = value.indexOf('x');
+        if (x > 0) {
+            try { return Math.max(1, Integer.parseInt(value.substring(0, x))); }
+            catch (NumberFormatException ignored) { return 1; }
+        }
+        return containsIgnoreCase(value, "8-pin") ? 1 : 0;
+    }
+
+    private int requiredEpsConnectorCount(String connectors) {
+        if (!notBlank(connectors)) return 0;
+        String value = connectors.toLowerCase().replace(" ", "");
+        int plusCount = 0;
+        for (int i = 0; i < value.length(); i++) if (value.charAt(i) == '+') plusCount++;
+        return plusCount > 0 ? plusCount + 1 : (value.contains("pin") ? 1 : 0);
+    }
     private boolean notBlank(String s) { return s != null && !s.trim().isEmpty(); }
     private boolean containsIgnoreCase(String haystack, String needle) {
         return haystack != null && needle != null && haystack.toLowerCase().contains(needle.trim().toLowerCase());
     }
-    private boolean matchFormFactor(String mbForm, String caseSupported) {
+    boolean matchFormFactor(String mbForm, String caseSupported) {
         String f = mbForm.trim().toUpperCase();
         for (String token : caseSupported.toUpperCase().split("[,;/\\s]+")) {
             if (token.equals(f)) return true;
@@ -606,11 +723,11 @@ public class CompatibilityService {
 
     // Inner DTOs nội bộ
     private static class CpuInfo { int socketId, tdpWatts; String socketName, supportedRamType, generation; }
-    private static class MainInfo { int socketId, ramSlots, maxRamSpeedMhz, maxRamCapacityGb, m2SlotsCount, sataPortsCount; boolean supportsNvme; String socketName, chipset, formFactor, ramStandard, pcieGeneration, supportedCpuGenerations; }
+    private static class MainInfo { int socketId, ramSlots, maxRamSpeedMhz, maxRamCapacityGb, m2SlotsCount, sataPortsCount; boolean supportsNvme; String socketName, chipset, formFactor, ramStandard, pcieGeneration, supportedCpuGenerations, cpuPowerConnectors; }
     private static class RamInfo { String ddrType; int capacityGb, busSpeedMhz, moduleCount; }
     private static class VgaInfo { int recommendedPsuWatts, tgpWatts, lengthMm, hdmiPorts, displayportPorts; String powerConnectors, pcieInterface; }
     private static class PsuInfo { int wattage, pcieConnectorsCount, epsConnectorsCount; boolean has12vhpwr; String formFactor; }
-    private static class CaseInfo { String supportedMotherboards; int maxVgaLengthMm, maxCpuCoolerHeightMm; }
+    private static class CaseInfo { String supportedMotherboards, supportedPsuFormFactors; int maxVgaLengthMm, maxCpuCoolerHeightMm; }
     private static class CoolerInfo { int heightMm, maxTdpCoolingWatts; String supportedSockets; }
     private static class StorageInfo { String name, storageType, formFactor, iface; }
     private static class MonitorInfo { int hdmiPorts, displayportPorts; }

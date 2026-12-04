@@ -53,10 +53,20 @@
                             </div>
                         </c:if>
                         <c:if test="${not empty analysis.compatibilityNotes}">
-                            <div class="alert alert-secondary py-2 mb-0 small">
+                            <div class="alert alert-secondary py-2 mb-2 small">
                                 <strong>Lưu ý kiểm tra tương thích / PSU:</strong>
                                 <ul class="mb-0 ps-3">
                                     <c:forEach var="note" items="${analysis.compatibilityNotes}">
+                                        <li><c:out value="${note}"/></li>
+                                    </c:forEach>
+                                </ul>
+                            </div>
+                        </c:if>
+                        <c:if test="${not empty analysis.capacityUpgradeNotes}">
+                            <div class="alert alert-info py-2 mb-0 small">
+                                <strong>Khả năng nâng cấp RAM / dung lượng lưu trữ:</strong>
+                                <ul class="mb-0 ps-3">
+                                    <c:forEach var="note" items="${analysis.capacityUpgradeNotes}">
                                         <li><c:out value="${note}"/></li>
                                     </c:forEach>
                                 </ul>
@@ -109,6 +119,16 @@
                                     <c:otherwise>Chưa có linh kiện phù hợp</c:otherwise>
                                 </c:choose>
                             </div>
+                            <c:if test="${not empty plan.purchaseList}">
+                                <div class="border rounded p-2 mb-3 bg-light small">
+                                    <strong><i class="fas fa-clipboard-list me-1"></i>Danh sách cần mua / bổ sung (riêng phương án này)</strong>
+                                    <ul class="mb-0 ps-3 mt-1">
+                                        <c:forEach var="purchaseItem" items="${plan.purchaseList}">
+                                            <li><c:out value="${purchaseItem}"/></li>
+                                        </c:forEach>
+                                    </ul>
+                                </div>
+                            </c:if>
 
                             <ul class="list-group list-group-flush small mb-3">
                                 <li class="list-group-item d-flex justify-content-between px-0">
