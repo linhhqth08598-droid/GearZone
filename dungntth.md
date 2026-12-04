@@ -184,3 +184,14 @@
 - Đã lập file đối chiếu tập trung `CON_THIEU_CODE_370_UC.md` tại thư mục gốc GearZone.
 - Kết luận theo bằng chứng hiện có: chưa xác nhận UC nào hoàn toàn chưa có code; còn 2 điểm cần đối chiếu nguyên văn UC trước khi xác định có phải thiếu chức năng: (1) tự động hoàn tiền PayOS khi hủy đơn online đã thanh toán; (2) tự động thu thập/chạy benchmark phần cứng trong UC 259–266 hay chỉ cần ghi nhận kết quả thủ công.
 - UC5 OTP Gmail SMTP là phương án nhóm chấp nhận, không tính thiếu SMS. Các thao tác UI Admin/Build PC còn chờ xác nhận được tách riêng, không ghi nhầm thành thiếu code.
+
+
+### Đính chính backlog sau khi đối chiếu workbook gốc – 04/12/2026
+- Đã đối chiếu UC 231 và UC 259–266 trong Context\GearZone_370UC_bo_sung_file_theo_UC.xlsx với OrderService, PaymentService, AssemblyService và AssemblyTestReportsDAO.
+- UC 231 mô tả hủy đơn; luồng hiện có hủy đơn, giải phóng tồn/serial/coupon và đóng link PayOS còn mở. UC 288–295 là quy trình đổi trả/ghi nhận hoàn tiền ở package Linh; workbook không nêu bắt buộc gọi API refund PayOS. Không xem PayOS refund API tự động là code thiếu.
+- UC 259–266 yêu cầu ghi nhận kết quả khởi động, nhiệt độ, ổn định và điểm benchmark. AssemblyService + AssemblyTestReportsDAO lưu các giá trị nhân viên nhập; workbook/SQL không yêu cầu tự kết nối cảm biến hoặc tự chạy benchmark. Không xem tích hợp phần cứng tự động là code thiếu.
+- Hai nội dung trên được phân loại là triển khai theo phạm vi UC gốc, không đưa vào backlog thiếu code. Không stage/commit, không sửa SQL/XLSX.
+
+### Chốt rà soát phần Dũng – 04/12/2026
+- Đối chiếu checklist lịch sử với các cập nhật mới: Module F đã có code cho cả hai lựa chọn `addToCart=true/false`; không còn TODO code đã xác nhận trong phần Dũng.
+- Chưa tự đánh dấu hoàn tất kiểm thử UI cho nhánh `false` bằng tài khoản thật; đây là nghiệm thu còn lại, không phải thiếu code. Các test Module A–G đã ghi ở các nhật ký trước được giữ nguyên là kết quả thành viên báo cáo.

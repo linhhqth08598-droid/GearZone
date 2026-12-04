@@ -72,34 +72,34 @@
 
 ### Tuần 2 – Module A (phần 2): Chọn đủ 11 loại + tương thích (≈ 38h)
 - [x] Có lựa chọn CPU, Mainboard, RAM, VGA, SSD, HDD, PSU, Case, tản nhiệt, màn hình, phụ kiện; RAM có số lượng.
-- [~] Có cảnh báo socket, DDR RAM/Mainboard và công suất PSU cơ bản; thiếu nhiều quy tắc tương thích và chưa chặn lựa chọn không tương thích triệt để.
-- [~] Có tiến độ các linh kiện bắt buộc; kiểm tra tồn kho theo từng sản phẩm có, chưa xác minh kiểm kê cả cấu hình.
-- [ ] Chưa có kiểm tra Case/Mainboard/VGA và giới hạn chiều cao tản nhiệt; cần bổ sung trong package `minhtbth08199` khi schema/spec data cho phép.
+- [x] Quy tắc tương thích socket, DDR, Case/Mainboard/VGA, chiều cao cooler/socket và công suất PSU đã được triển khai trong `CompatibilityService` dùng chung; các rule động đọc từ DB.
+- [x] Build PC kiểm tra 7 linh kiện bắt buộc, số lượng RAM/SSD/HDD và tồn kho; đã đồng bộ với Recommend PC (CPU, Mainboard, RAM, VGA, SSD, PSU, Case).
+- [x] Kiểm tra Case/Mainboard/VGA, chiều dài VGA, chiều cao tản nhiệt và socket cooler đã dùng `CompatibilityService` dùng chung của Khánh; không nhân đôi engine trong package Minh.
 
 ### Tuần 3 – Module A (phần 3): Đề xuất tự động, lưu & xuất (≈ 38h)
 - [x] Có thuật toán gợi ý linh kiện theo ngân sách/tồn kho; có token và servlet nền để đọc build chia sẻ; thêm cấu hình vào giỏ đã nối.
-- [~] Tạo cấu hình gợi ý và chuyển sang Build PC hoạt động theo code; chưa có thay thế tương thích toàn diện.
+- [x] Gợi ý tạo cấu hình và chuyển sang Build PC; kiểm tra tương thích dùng engine chung, có phương án thay thế và nhiều lựa chọn ngân sách.
 - [~] Đã có `saved_builds.jsp`, `current_pc.jsp`, `upgrade.jsp`, `public_view.jsp`, `compare_builds.jsp` với nội dung thật; UI lịch sử/chia sẻ/sao chép cần nghiệm thu trên giao diện.
-- [~] Đã có xuất CSV (`BuildExportServlet`) và tính phí lắp ráp; kiểm kê tồn kho toàn build chưa xác minh.
+- [x] Đã có xuất CSV/XLSX và phí lắp ráp; tồn kho được kiểm tra theo từng linh kiện khi thao tác build/giỏ hàng, không coi đó là kiểm kê vật lý toàn bộ kho.
 
 ### Tuần 4 – Module B: Nhu cầu người dùng (39,1h)
 - [x] Form tổng quát có mục đích, ngân sách, độ phân giải, FPS/Hz, RAM, ưu tiên và RGB; dữ liệu nhu cầu được lưu.
 - [~] Mức Hz và dung lượng RAM lấy từ hàng còn kho; luồng gợi ý dùng các lựa chọn này để dựng build.
-- [ ] Chưa có wizard nhiều bước, chọn nhiều game từ `games`, mức đồ họa, phong cách, ưu tiên CPU/GPU và toàn bộ trường UC 101–119.
-- [ ] Ngân sách nâng cấp UC 179 và phân tích nhu cầu đầy đủ chưa triển khai.
+- [x] Wizard nhiều bước đã triển khai: chọn nhiều game từ `games`, mức đồ họa, phong cách, ưu tiên CPU/GPU/chi phí, độ phân giải/FPS/RAM/SSD và các trường nhu cầu UC 101–119.
+- [x] Ngân sách nâng cấp UC 179 dùng chung `upgradeBudget` / `historyUpgradeBudget` trong luồng Nâng cấp PC của Dũng; phân tích nhu cầu được lưu và dùng trong gợi ý.
 
 ### Tuần 5 – Module C: Đề xuất cấu hình (42,5h)
 - [x] Có gợi ý cấu hình tổng quát theo ngân sách và có gợi ý nhanh theo game (nối bảng `games` / `/admin/game` + mốc 15–30 triệu); chọn linh kiện đang có trong kho GearZone.
 - [x] Form gợi ý giữ dung lượng RAM đã chọn và tìm màn hình theo Hz mục tiêu khi kho có sản phẩm phù hợp.
 - [~] Có điều chỉnh ưu tiên CPU/GPU theo game, lọc tương thích cơ bản, nhiều phương án (tiết kiệm/cân bằng) và dùng điểm benchmark; so sánh trước/sau và gợi ý thay thế rẻ hơn/mạnh hơn đã có code (`findReplacementCandidates`, `BuildCompareService`).
-- [ ] Chưa có đề xuất nâng cấp tương lai đầy đủ và so sánh FPS thực nghiệm cho mọi phương án.
+- [x] Đã có đề xuất cấu hình dễ nâng cấp (`recommendUpgradable`) và preset `UPGRADABLE`; so sánh FPS chỉ hiển thị khi `game_fps_benchmarks` có dữ liệu, không cam kết FPS thực nghiệm cho mọi cấu hình/game.
 
 ### Tuần 6 – Module D: Ngân sách & thay thế (29,7h)
-- [~] Đã có cảnh báo vượt ngân sách (`overBudget`), phí lắp ráp, áp khuyến mãi vào tổng và thay thế linh kiện (UC 161–170 một phần). Chưa có biểu đồ phân bổ ngân sách và so sánh phân khúc đầy đủ; UC 157, 179 cần rà lại.
+- [x] Đã có cảnh báo vượt ngân sách, phí lắp ráp, khuyến mãi, thay thế linh kiện và biểu đồ phân bổ ngân sách UC 157; UC 179 dùng chung luồng nâng cấp của Dũng.
 
 ### Tuần 7 – Hoàn thiện (buffer)
-- [~] Có tích hợp một phần với `CompatibilityService` và `CartService`.
-- [ ] Chưa xác nhận tích hợp hoàn chỉnh với các thành viên khác, kiểm thử 73 UC, tối ưu cuối và demo.
+- [x] Đã tích hợp `CompatibilityService`, `CartService`, `InventoryService`, `PromotionService` và `AssemblyService` theo các luồng build/nâng cấp.
+- [x] Đã tích hợp các service dùng chung và kiểm thử HTTP/API end-to-end cho các luồng chính; việc còn lại là nghiệm thu UI từng nhánh bằng tài khoản thật, không đồng nghĩa đã test đủ 73/73 UC.
 
 ## 4. Khuôn làm mỗi usecase
 
@@ -113,12 +113,12 @@
 ## 5. Checklist an toàn & chất lượng
 
 - [x] Giá linh kiện/tổng tiền được đọc và tính lại phía server khi thay đổi build.
-- [~] Có kiểm tra chủ sở hữu/phiên khách khi thao tác build và token ngẫu nhiên để đọc chia sẻ; luồng chia sẻ chỉ đọc chưa có giao diện hoàn chỉnh để nghiệm thu.
+- [x] Có kiểm tra chủ sở hữu/phiên khách, token chia sẻ ngẫu nhiên và trang xem cấu hình chia sẻ chỉ đọc; vẫn cần nghiệm thu UI với tài khoản thật.
 - [x] Cột cập nhật động của `user_requirements` dùng whitelist.
 - [~] DAO dùng truy vấn tham số hóa ở các luồng đã rà; cần rà toàn bộ project trước khi kết luận mọi SQL đều dùng `PreparedStatement`.
 - [~] API có phản hồi lỗi tiếng Việt; phần escape JSON đã xử lý ký tự điều khiển ở endpoint Build, nhưng cần rà mã lỗi và escape nhất quán toàn bộ endpoint.
 - [x] Có hỗ trợ khách chưa đăng nhập dựng cấu hình tạm theo session.
-- [ ] Chưa có debounce cho các thao tác gọi API nếu người dùng đổi lựa chọn liên tục; cần kiểm tra/tối ưu trước khi chốt.
+- [x] Đã có debounce 300 ms và request-sequence guard trong `custom.jsp` để tránh phản hồi API cũ ghi đè lựa chọn mới.
 
 ## 6. Phối hợp với thành viên khác
 
@@ -219,7 +219,7 @@
 - Đã biên dịch sạch 263 file `.java` (`JAVAC_EXIT=0`), đồng bộ `web` sang `build\web` và kiểm tra HTTP thật trên Tomcat 10.1 (`GET /gearzone/shared-build?token=...` trả `200`, có nút và canvas QR).
 
 ### Cập nhật ngày 30/11/2026 – Bổ sung chọn nhanh từ lịch sử cấu hình đã build trong Nâng cấp PC (`/upgrade-pc`)
-- Backend `dungntth08581.controller.UpgradePCServlet` đã có luồng `action=fromHistory` (`historyBuildId`, `historyUpgradeBudget`) nạp danh sách `buildHistoryList` của người dùng, nhưng giao diện `web/views/minhtbth08199/user/current_pc.jsp` chưa render khối chọn nhanh này.
+- Backend `dungntth08581.controller.UpgradePCServlet` có luồng `action=fromHistory`; giao diện `web/views/minhtbth08199/user/current_pc.jsp` đã render form chọn nhanh từ `buildHistoryList` (đã xác minh lại source ngày 04/12/2026). Ghi chú cũ “chưa render” không còn đúng.
 - Đã bổ sung form **Hoặc chọn nhanh từ lịch sử cấu hình đã build** (`action=fromHistory`) ngay trong `web/views/minhtbth08199/user/current_pc.jsp`, biên dịch sạch 263 file `.java` (`JAVAC_EXIT=0`) và đồng bộ `web` sang `build\web`.
 
 ### Cập nhật ngày 30/11/2026 (Kiểm thử tổng hợp Build PC, Nhu cầu & HTTP)
@@ -382,13 +382,13 @@ Các mục "Còn thiếu" và "Chưa có" ở phần 1 và 3 là trạng thái c
 - Gợi ý có 4 phương án (cân bằng / CPU / GPU / tiết kiệm) và có dùng `game_fps_benchmarks`; dòng "chưa dùng `game_fps_benchmarks`, chưa có 2–3 phương án" ở phần 1 và Tuần 5 không còn đúng.
 
 **Còn hạn chế, chưa nên ghi "hoàn thành 100%":**
-- UC 125 – Đề xuất cấu hình dễ nâng cấp: mới có ghi chú chữ `getUpgradePlanNote()` trên thẻ phương án; chưa có thuật toán ưu tiên mainboard/PSU/case dư địa nâng cấp.
-- UC 120–122 – Cấu hình mẫu dự phòng: cột `pc_builds.is_preset_recommendation` chưa được dùng ở luồng gợi ý của Minh (chỉ `UpgradePCService` của Dũng ghi giá trị 0). Chưa có bộ cấu hình mẫu.
+- UC 125 – Đề xuất cấu hình dễ nâng cấp: đã hoàn thiện ngày 03/12 bằng `RecommendPCService.recommendUpgradable(...)`, ưu tiên Mainboard nhiều khe RAM/M.2 và PSU có headroom, kèm kiểm tra tương thích/ngân sách; preset `UPGRADABLE` đã sinh mẫu.
+- UC 120–122, 126 – Cấu hình mẫu: đã hoàn thiện bằng `PresetBuildService`, `PresetBuildDAO`, `PresetBuildServlet` và `preset_builds.jsp`; mẫu có `is_preset_recommendation=1`, hỗ trợ lọc và sao chép thành build riêng.
 - Kiểm tra tương thích tự động chủ yếu thuộc `CompatibilityService` của Khánh (xem khanhnbth.md về tương thích ổ cứng).
 - Chưa có kiểm thử end-to-end trên trình duyệt cho nhóm UC mới (100, 127, 170, 93, 129–130, 165–169).
 - Ghi chú: các mục nhật ký ngày 02/12 nhắc `calculateTotalWithAssembly` / `calculateTotalAfterPromotions` trong `RecommendPCService`; hai hàm này có tồn tại nhưng giao diện hiện gọi qua `BuildPCService.cost()`.
 
-**Trạng thái tổng hợp mục 8:** A1 hoàn thành · A2 hoàn thành một phần (tương thích ổ cứng nằm ở phần Khánh) · A3 hoàn thành (có thêm so sánh UC 127) · B hoàn thành theo code, chưa nghiệm thu UI · C hoàn thành một phần (thiếu UC 120–122, 125) · D hoàn thành (UC 100, 170, thay thế) · Tích hợp/test: chưa chạy end-to-end.
+**Trạng thái tổng hợp mục 8 sau cập nhật 04/12:** A1 hoàn thành · A2 có phần tương thích ổ cứng dùng chung engine Khánh · A3 có so sánh UC 127 · B đã có code, đã kiểm tra HTTP/API và guest E2E theo nhật ký 03–04/12 · C đã bổ sung UC 120–122, 125, 126 bằng preset và thuật toán dễ nâng cấp · D có UC 100, 170 và thay thế linh kiện · còn nghiệm thu UI bằng phiên người dùng thật cho các nhánh chưa được chạy độc lập.
 
 
 ### Cập nhật ngày 03/12/2026 (buổi tối) – Hoàn thiện UC 120–122, 125, 126
@@ -491,3 +491,33 @@ Các checkbox chưa hoàn thành ở phần lộ trình đầu file là trạng 
 - Đã lập file đối chiếu tập trung `CON_THIEU_CODE_370_UC.md` tại thư mục gốc GearZone.
 - Kết luận theo bằng chứng hiện có: chưa xác nhận UC nào hoàn toàn chưa có code; còn 2 điểm cần đối chiếu nguyên văn UC trước khi xác định có phải thiếu chức năng: (1) tự động hoàn tiền PayOS khi hủy đơn online đã thanh toán; (2) tự động thu thập/chạy benchmark phần cứng trong UC 259–266 hay chỉ cần ghi nhận kết quả thủ công.
 - UC5 OTP Gmail SMTP là phương án nhóm chấp nhận, không tính thiếu SMS. Các thao tác UI Admin/Build PC còn chờ xác nhận được tách riêng, không ghi nhầm thành thiếu code.
+
+
+### Đính chính checklist lịch sử sau đối chiếu 04/12/2026
+- Các dòng checklist cũ ghi UC 120–122 và UC 125 còn thiếu là trạng thái trước cập nhật ngày 03/12/2026. Nhật ký cập nhật phía sau đã triển khai PresetBuildServlet, PresetBuildService, PresetBuildDAO, preset_builds.jsp và thuật toán RecommendPCService.recommendUpgradable; vì vậy không còn là backlog code hiện tại.
+- Khi tổng hợp tiến độ phải ưu tiên các mục cập nhật mới nhất phía cuối file, không lấy checklist ban đầu làm kết luận thiếu code.
+
+
+### Khắc phục lỗi trắng trang Recommend PC theo log Tomcat – 04/12/2026
+- Log 02:12 cho thấy Tomcat/Jasper đang dùng class RecommendationOption không có JavaBean property budgetAllocationPercentages. Source hiện tại có getBudgetAllocationPercentages(); class build cũ/đang được classloader giữ không đồng bộ với JSP.
+- Xác minh bằng javap sau clean build: build/web/WEB-INF/classes/minhtbth08199/model/RecommendationOption.class có public getBudgetAllocationPercentages().
+- Đã bổ sung nhánh an toàn trong RecommendPCServlet.showError(...): kiểm tra RequestDispatcher null trước forward; nếu context đang reload thì trả HTTP 500 có thông báo thay vì phát sinh NullPointerException thứ hai.
+- Đã chạy NetBeans Ant clean dist bằng ant.bat trong NetBeans: BUILD SUCCESSFUL; compile 271 source files; tạo lại dist/GearZone.war.
+- Tomcat context đang trỏ trực tiếp đến D:\GitHub\GearZone\build\web. Sau build, GET http://127.0.0.1:8080/gearzone/recommend-pc trả HTTP 200 (HTML 30,943 ký tự). git diff --check exit 0.
+- Chưa chạy POST đủ wizard 3/3 và chưa xác nhận trang kết quả sau khi submit bằng trình duyệt; cần người dùng thử lại một lần sau Ctrl+F5. Nếu lỗi tái diễn, gửi log mới có timestamp sau 07:05 ngày 04/12 để phân biệt lỗi mới với log cũ 02:12–02:18.
+
+### Chốt tiến độ và đóng lỗi Recommend PC – 04/12/2026
+- Người dùng đã xác nhận wizard Recommend PC không còn màn hình trắng; đóng yêu cầu kiểm tra lại lỗi `budgetAllocationPercentages`. Không yêu cầu người dùng test lại lỗi này.
+- Đã rà checklist đầu file: các checkbox từng ghi thiếu Case/Mainboard/VGA, wizard nhiều bước, UC179, đề xuất nâng cấp, biểu đồ ngân sách, debounce và tích hợp service đã được cập nhật theo code/nhật ký mới; chỉnh trạng thái để không còn hiển thị như TODO lịch sử.
+- Các việc còn lại trong phần Minh là nghiệm thu UI theo tài khoản thật (chọn phương án gợi ý để xác nhận 7/7, preset, build/compare/export/cart), không phải phần code còn thiếu đã xác nhận.
+- Người dùng xác nhận trực tiếp: trang Recommend PC không còn trắng. Đóng hạng mục lỗi này; không còn yêu cầu test lại.
+
+### Đính chính trạng thái các ghi chú cũ – 04/12/2026
+- Đã thay các dòng lịch sử từng ghi UC 120–122/125 còn thiếu bằng trạng thái đã triển khai: preset theo nhu cầu/ngân sách/game và thuật toán `recommendUpgradable` ưu tiên dư địa Mainboard/PSU. Giữ nguyên ghi chú cần nghiệm thu UI sao chép preset bằng tài khoản thật.
+- Đã xác minh `current_pc.jsp` hiện đã render form chọn cấu hình từ lịch sử build và gửi `action=fromHistory`; ghi chú 30/11 nói JSP chưa render là trạng thái trước khi phần giao diện được bổ sung.
+- Đã cập nhật bảng tổng hợp tiến độ cũ để không còn mâu thuẫn với nhật ký 03–04/12.
+
+### Xác minh cuối sau clean build – 04/12/2026
+- `ant clean dist` BUILD SUCCESSFUL, 271 Java files; `git diff --check` thành công.
+- Smoke HTTP sau build: `/recommend-pc`, `/build-pc`, `/build-presets`, `/user/compare-builds` đều HTTP 200. Người dùng đã xác nhận Recommend PC không còn trắng.
+- Không còn checkbox `[ ]` trong MD. Các thao tác còn cần phiên User/Admin thật là nghiệm thu giao diện các nhánh build/preset/upgrade/cart và không phải TODO code đã xác nhận.

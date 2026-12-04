@@ -21,25 +21,26 @@ public class CompatibilityService {
         Map<String, Integer> mapped = new java.util.HashMap<>();
         if (partIds != null && !partIds.isEmpty()) {
             try (Connection conn = DBConnect.getConnection()) {
-                if (conn != null) {
-                    for (Integer pid : partIds) {
-                        if (pid == null || pid <= 0) {
-                            continue;
-                        }
-                        String key = resolveSlotKeyByPartId(conn, pid);
-                        if (key != null && !mapped.containsKey(key)) {
-                            mapped.put(key, pid);
-                        }
-                    }
+                if (conn == null) {
+                    CompatibilityResult failed = new CompatibilityResult();
+                    failed.addError("Không thể kết nối cơ sở dữ liệu để xác định loại linh kiện.");
+                    return failed;
+                }
+                for (Integer pid : partIds) {
+                    if (pid == null || pid <= 0) continue;
+                    String key = resolveSlotKeyByPartId(conn, pid);
+                    if (key != null && !mapped.containsKey(key)) mapped.put(key, pid);
                 }
             } catch (Exception e) {
                 e.printStackTrace();
+                CompatibilityResult failed = new CompatibilityResult();
+                failed.addError("Không thể xác định loại linh kiện để kiểm tra tương thích: " + e.getMessage());
+                return failed;
             }
         }
         return checkBuild(mapped, userId, buildId);
     }
-
-    private String resolveSlotKeyByPartId(Connection conn, int partId) {
+    private String resolveSlotKeyByPartId(Connection conn, int partId) throws Exception {
         String sql = "SELECT c.category_code, c.category_name FROM [parts] p "
                 + "LEFT JOIN [categories] c ON c.category_id = p.category_id WHERE p.part_id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -61,7 +62,6 @@ public class CompatibilityService {
                     if (raw.contains("MONITOR") || raw.contains("MAN")) return "monitor";
                 }
             }
-        } catch (Exception ignored) {
         }
         return null;
     }
@@ -535,7 +535,7 @@ public class CompatibilityService {
             StorageInfo ssd,
             MonitorInfo monitor,
             CompatibilityResult result,
-            List<String> loggedReasons) {
+            List<String> loggedReasons) throws Exception {
         String sql = "SELECT rule_name, check_type, error_message, severity FROM [compatibility_rules] WHERE status = 'ACTIVE'";
         try (PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
@@ -573,7 +573,6 @@ public class CompatibilityService {
                     }
                 }
             }
-        } catch (Exception ignored) {
         }
     }
 

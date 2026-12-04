@@ -201,7 +201,12 @@ public class RecommendPCServlet extends HttpServlet {
             response.sendRedirect(request.getContextPath() + "/build-pc" + selection + "#game-builder");
         } else {
             request.setAttribute("error", message);
-            request.getRequestDispatcher("/views/minhtbth08199/buildpc/recommend.jsp").forward(request, response);
+            jakarta.servlet.RequestDispatcher dispatcher = request.getRequestDispatcher("/views/minhtbth08199/buildpc/recommend.jsp");
+            if (dispatcher == null) {
+                response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Application is reloading. Please refresh the page and try again.");
+                return;
+            }
+            dispatcher.forward(request, response);
         }
     }
 

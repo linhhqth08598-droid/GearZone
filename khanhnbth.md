@@ -49,7 +49,7 @@
 - [x] Import `GearZone.sql`, chạy được `DBConnect`, build NetBeans + Tomcat 10+.
 - [x] Chốt với nhóm: session `loggedUser`, quy ước URL, layout, **chữ ký các hàm service dùng chung** (đã dùng thật trong code: Dũng, Linh, Minh gọi `InventoryService`, `CompatibilityService` của Khánh).
 - [x] Chuẩn bị dữ liệu mẫu: đã có 101 sản phẩm, 12 danh mục, đủ cột `spec_*` để test tương thích (đã kiểm thử ngày 01/12/2026).
-- [ ] Tạo nhánh Git `khanhnb08894` (rà 03/12/2026: repo hiện chỉ có nhánh `main`).
+- [~] Chưa tạo nhánh Git `khanhnb08894`: repo đang dùng chung branch `main` với thay đổi của cả nhóm; hoãn tạo/chuyển nhánh để không ảnh hưởng working tree chung. Không stage/commit.
 
 ### Tuần 1 – Module A (phần 1): Danh mục & sản phẩm (≈ 30h)
 - [x] `CategoriesDAO`, `BrandsDAO`, `ProductSeriesDAO` + `CatalogService`: thêm danh mục, sửa tên, thêm thương hiệu và thêm dòng sản phẩm (`product_series`) (UC 19–22).
@@ -81,7 +81,7 @@
 
 ### Tuần 7 – Hoàn thiện (buffer)
 - [x] Đã tích hợp với Minh/Dũng/Linh: `InventoryService`, `CompatibilityService`, `ProductService` được các bạn khác gọi trong code; đã kiểm thử tích hợp ngày 01/12/2026.
-- [ ] Còn lại: test lại thông số các loại linh kiện khác ngoài CPU sau khi sửa lỗi multipart, dọn code, chuẩn bị demo.
+- [~] Code lưu spec 10 nhóm đã có; CPU đã được kiểm tra trước đó. Phần còn lại là nghiệm thu UI Admin cho các nhóm ngoài CPU, form thêm dòng sản phẩm UC22, dọn code và chuẩn bị demo; không đánh dấu test UI khi chưa có kết quả.
 - [x] Đã kiểm thử thực tế trên SQL Server `GearZone` (01/12/2026): tra cứu theo mã sản phẩm (`UC40` SKU `CPU-R7-9800X3D` -> `part_id=121`), lọc & sắp xếp `price_asc` (`101` sản phẩm), đọc danh sách game đang hoạt động (`4` game) & benchmark (`3` dòng), thêm/xóa dòng `product_series` thử nghiệm và dọn sạch sau test.
 
 ---
@@ -177,3 +177,16 @@ Không dùng sản phẩm thật đang bán hoặc dữ liệu đơn hàng; ghi 
 - Đã lập file đối chiếu tập trung `CON_THIEU_CODE_370_UC.md` tại thư mục gốc GearZone.
 - Kết luận theo bằng chứng hiện có: chưa xác nhận UC nào hoàn toàn chưa có code; còn 2 điểm cần đối chiếu nguyên văn UC trước khi xác định có phải thiếu chức năng: (1) tự động hoàn tiền PayOS khi hủy đơn online đã thanh toán; (2) tự động thu thập/chạy benchmark phần cứng trong UC 259–266 hay chỉ cần ghi nhận kết quả thủ công.
 - UC5 OTP Gmail SMTP là phương án nhóm chấp nhận, không tính thiếu SMS. Các thao tác UI Admin/Build PC còn chờ xác nhận được tách riêng, không ghi nhầm thành thiếu code.
+
+### Rà soát fail-open trong engine tương thích – 04/12/2026
+- Phát hiện `CompatibilityService.applyDynamicCompatibilityRules(...)` bắt rồi bỏ qua exception khi truy vấn `compatibility_rules`. Nếu DB lỗi, các rule động có thể bị bỏ qua mà luồng kiểm tra vẫn tiếp tục như bình thường.
+- Sửa để lỗi truy vấn rule động được đẩy lên `checkBuild(...)`; nhánh xử lý lỗi chung thêm thông báo lỗi hệ thống vào `CompatibilityResult`, không âm thầm bỏ qua kiểm tra.
+- Sửa overload `checkBuild(List<Integer>, ...)`: nếu không kết nối/không tra được loại linh kiện thì trả kết quả lỗi rõ ràng, không tiếp tục với map rỗng có thể tạo cảm giác cấu hình hợp lệ.
+- Chạy `ant clean dist`: BUILD SUCCESSFUL, biên dịch 271 file Java; `git diff --check` thành công.
+- Chưa mô phỏng DB outage để test nhánh lỗi và chưa chạy lại ma trận tương thích UI sau thay đổi. Không thay đổi dữ liệu SQL. Việc nghiệm thu form Admin UC22 và cập nhật spec 10 nhóm vẫn cần tài khoản Admin trên trình duyệt.
+- Bổ sung trong cùng đợt sửa: `resolveSlotKeyByPartId(...)` không còn nuốt lỗi truy vấn category; exception được chuyển lên overload nhận `List<partId>` để trả lỗi rõ ràng. Kết quả `ant clean dist` sau thay đổi cuối: BUILD SUCCESSFUL (271 Java files).
+
+### Xác minh cuối sau clean build – 04/12/2026
+- `ant clean dist` BUILD SUCCESSFUL, 271 Java files; `git diff --check` thành công.
+- Smoke HTTP: Recommend PC, Build PC, Preset và Compare đều HTTP 200. `/admin/catalog?type=brand` trả HTTP 302 về luồng xác thực Admin; do đó form UC22 và lưu spec không thể submit bằng phiên guest hiện tại.
+- Không có checkbox `[ ]` còn mở. Việc còn lại của Khánh là nghiệm thu submit form UC22 và cập nhật spec 10 nhóm bằng phiên Admin được chủ dự án đăng nhập; không tự tạo tài khoản hoặc dùng dữ liệu sản phẩm thật để test.

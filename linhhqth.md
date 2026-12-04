@@ -237,3 +237,13 @@ Toàn bộ 85/85 UC đã làm xong và đã được chủ phần (Linh) test fu
 - Đã lập file đối chiếu tập trung `CON_THIEU_CODE_370_UC.md` tại thư mục gốc GearZone.
 - Kết luận theo bằng chứng hiện có: chưa xác nhận UC nào hoàn toàn chưa có code; còn 2 điểm cần đối chiếu nguyên văn UC trước khi xác định có phải thiếu chức năng: (1) tự động hoàn tiền PayOS khi hủy đơn online đã thanh toán; (2) tự động thu thập/chạy benchmark phần cứng trong UC 259–266 hay chỉ cần ghi nhận kết quả thủ công.
 - UC5 OTP Gmail SMTP là phương án nhóm chấp nhận, không tính thiếu SMS. Các thao tác UI Admin/Build PC còn chờ xác nhận được tách riêng, không ghi nhầm thành thiếu code.
+
+
+### Đính chính phạm vi UC 288–295 – hoàn tiền – 04/12/2026
+- Đã đối chiếu workbook trong Context\GearZone_370UC_bo_sung_file_theo_UC.xlsx với ReturnService.
+- UC 294 là xử lý/ghi nhận yêu cầu hoàn tiền; processRefund(...) cho Admin ghi nhận số tiền, phương thức CASH/BANK_TRANSFER/ORIGINAL_PAYMENT và mã giao dịch; DAO lưu dữ liệu, trạng thái và thông tin để khách theo dõi (UC 295).
+- Mô tả UC gốc không nêu bắt buộc gọi API refund PayOS. Hoàn tiền do cửa hàng thực hiện qua kênh phù hợp rồi ghi nhận giao dịch trong hệ thống được xem là đúng phạm vi hiện tại; PayOS refund API tự động chỉ là tính năng mở rộng nếu có yêu cầu mới.
+
+### Chốt rà soát phần Linh – 04/12/2026
+- Đối chiếu các mục cập nhật mới nhất: UC 288–295 đã có luồng đổi trả/ghi nhận hoàn tiền; UC 5 dùng OTP Gmail SMTP theo phương án nhóm chấp nhận; không phát hiện TODO code cụ thể cần bổ sung trong phần Linh ở lượt rà soát này.
+- Không chạy lại toàn bộ 85 UC và không nâng mức tuyên bố kiểm thử so với nhật ký thành viên đã ghi. Phạm vi hoàn tiền thủ công đã được đối chiếu với mô tả UC gốc và ghi tại backlog tổng.
