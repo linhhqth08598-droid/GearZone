@@ -110,45 +110,45 @@
 <div class="container py-4 py-lg-5">
     <c:if test="${not empty sessionScope.message}">
         <div class="alert alert-success alert-dismissible fade show" role="alert"><c:out value="${sessionScope.message}"/><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
-        <c:remove var="message" scope="session"/>
-    </c:if>
-    <c:if test="${not empty sessionScope.error}">
+            <c:remove var="message" scope="session"/>
+        </c:if>
+        <c:if test="${not empty sessionScope.error}">
         <div class="alert alert-danger alert-dismissible fade show" role="alert"><c:out value="${sessionScope.error}"/><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
-        <c:remove var="error" scope="session"/>
-    </c:if>
+            <c:remove var="error" scope="session"/>
+        </c:if>
     <div class="build-hero p-4 p-md-5 mb-4 shadow-sm"><div class="position-relative" style="z-index:1"><span class="badge text-bg-danger mb-2">GEARZONE PC BUILDER</span><h1 class="fw-bold mb-2">Tự xây dựng dàn PC của bạn</h1><p class="mb-0 text-white-50">Chọn linh kiện theo nhu cầu, kiểm tra giá và hoàn thiện cấu hình chỉ trong vài phút.</p></div></div>
     <div class="card border-0 shadow-sm rounded-4 mb-4" id="game-builder"><div class="card-body p-4"><c:if test="${not empty gameBuildError}"><div class="alert alert-danger py-2 mb-3" role="alert"><c:out value="${gameBuildError}"/></div></c:if><div class="row align-items-center g-3"><div class="col-lg-5"><span class="badge text-bg-danger mb-2">BUILD GAME 15–30 TRIỆU</span><h4 class="fw-bold mb-1">Gợi ý nhanh theo game</h4><p class="text-muted mb-0">Chọn game và tầm giá để GearZone tự ghép linh kiện đang có trong kho.</p></div><div class="col-lg-7"><form class="row g-2 align-items-end" method="post" action="${pageContext.request.contextPath}/recommend-pc"><input type="hidden" name="preset" value="true"><input type="hidden" name="purpose" value="gaming"><input type="hidden" name="resolution" value="1080p"><input type="hidden" name="priority" value="balanced"><div class="col-sm-5"><label class="form-label small fw-semibold" for="gameProfile">Game</label><select class="form-select" id="gameProfile" name="gameProfile" onchange="updateGameHint()"><c:choose><c:when test="${not empty games}"><c:forEach var="g" items="${games}"><option value="${g.gameName}" data-min-cpu="${g.minCpuScore}" data-rec-cpu="${g.recommendedCpuScore}" data-min-gpu="${g.minGpuScore}" data-rec-gpu="${g.recommendedGpuScore}" data-genre="${g.genre}" ${param.gameProfile == g.gameName ? 'selected' : ''}><c:out value="${g.gameName}"/></option></c:forEach></c:when><c:otherwise><option value="valorant" ${param.gameProfile == 'valorant' ? 'selected' : ''}>Valorant</option><option value="lol" ${param.gameProfile == 'lol' ? 'selected' : ''}>Liên Minh Huyền Thoại</option><option value="cs2" ${param.gameProfile == 'cs2' ? 'selected' : ''}>Counter-Strike 2</option></c:otherwise></c:choose></select></div><div class="col-sm-4"><label class="form-label small fw-semibold" for="gameBudget">Tầm giá</label><select class="form-select" id="gameBudget" name="budget" onchange="updateGameHint()"><option value="15000000" ${empty param.gameBudget || param.gameBudget == '15000000' ? 'selected' : ''}>15 triệu</option><option value="20000000" ${param.gameBudget == '20000000' ? 'selected' : ''}>20 triệu</option><option value="25000000" ${param.gameBudget == '25000000' ? 'selected' : ''}>25 triệu</option><option value="30000000" ${param.gameBudget == '30000000' ? 'selected' : ''}>30 triệu</option></select></div><div class="col-sm-3 d-grid"><button class="btn btn-gear" type="submit">Tạo build</button></div></form></div></div><div id="gameHint" class="small text-muted mt-3" aria-live="polite"></div></div></div><script>function updateGameHint() {
-         const g = document.getElementById('gameProfile'), b = document.getElementById('gameBudget'), h = document.getElementById('gameHint');
-         if (!g || !b || !h)
-             return;
-         const opt = g.options[g.selectedIndex];
-         const val = (g.value || '').toLowerCase();
-         const minCpu = parseInt(opt && opt.dataset ? opt.dataset.minCpu : '0', 10) || 0;
-         const recCpu = parseInt(opt && opt.dataset ? opt.dataset.recCpu : '0', 10) || 0;
-         const minGpu = parseInt(opt && opt.dataset ? opt.dataset.minGpu : '0', 10) || 0;
-         const recGpu = parseInt(opt && opt.dataset ? opt.dataset.recGpu : '0', 10) || 0;
-         let focus = val.includes('cs2') || val.includes('counter-strike') ? 'Ưu tiên nhịp khung hình và CPU.' : (val.includes('valorant') || val.includes('liên minh') || val.includes('lol')) ? 'Ưu tiên cấu hình cân bằng CPU và đồ họa.' : 'Tự ghép cấu hình theo điểm CPU/GPU và ngân sách.';
-         if (recCpu > 0 || recGpu > 0) {
-             focus += ' (CPU gợi ý: ' + recCpu + ', GPU gợi ý: ' + recGpu + ').';
-         } else if (minCpu > 0 || minGpu > 0) {
-             focus += ' (CPU tối thiểu: ' + minCpu + ', GPU tối thiểu: ' + minGpu + ').';
-         }
-         h.textContent = 'Build ' + opt.text + ' · ' + b.options[b.selectedIndex].text + ' · mục tiêu 1080p. ' + focus + ' RAM và màn hình được chọn theo hàng còn kho; hệ thống kiểm tra socket, chuẩn DDR và nguồn.'
-     }
-     updateGameHint();</script>
-                            <c:choose><c:when test="${empty build}"><div class="build-empty text-center p-5"><i class="fas fa-desktop fa-3x text-danger mb-3"></i><h3 class="fw-bold">Bắt đầu cấu hình mới</h3><p class="text-muted mb-4">Đặt tên cho bộ PC để dễ lưu và chia sẻ sau này.</p><form class="d-flex justify-content-center gap-2" method="post" action="${pageContext.request.contextPath}/build-pc"><input class="form-control" style="max-width:330px" name="buildName" maxlength="150" placeholder="VD: PC Gaming 25 triệu" required><button class="btn btn-gear px-4" type="submit"><i class="fas fa-plus me-1"></i>Tạo cấu hình</button></form></div></c:when><c:otherwise>
+            const g = document.getElementById('gameProfile'), b = document.getElementById('gameBudget'), h = document.getElementById('gameHint');
+            if (!g || !b || !h)
+                return;
+            const opt = g.options[g.selectedIndex];
+            const val = (g.value || '').toLowerCase();
+            const minCpu = parseInt(opt && opt.dataset ? opt.dataset.minCpu : '0', 10) || 0;
+            const recCpu = parseInt(opt && opt.dataset ? opt.dataset.recCpu : '0', 10) || 0;
+            const minGpu = parseInt(opt && opt.dataset ? opt.dataset.minGpu : '0', 10) || 0;
+            const recGpu = parseInt(opt && opt.dataset ? opt.dataset.recGpu : '0', 10) || 0;
+            let focus = val.includes('cs2') || val.includes('counter-strike') ? 'Ưu tiên nhịp khung hình và CPU.' : (val.includes('valorant') || val.includes('liên minh') || val.includes('lol')) ? 'Ưu tiên cấu hình cân bằng CPU và đồ họa.' : 'Tự ghép cấu hình theo điểm CPU/GPU và ngân sách.';
+            if (recCpu > 0 || recGpu > 0) {
+                focus += ' (CPU gợi ý: ' + recCpu + ', GPU gợi ý: ' + recGpu + ').';
+            } else if (minCpu > 0 || minGpu > 0) {
+                focus += ' (CPU tối thiểu: ' + minCpu + ', GPU tối thiểu: ' + minGpu + ').';
+            }
+            h.textContent = 'Build ' + opt.text + ' · ' + b.options[b.selectedIndex].text + ' · mục tiêu 1080p. ' + focus + ' RAM và màn hình được chọn theo hàng còn kho; hệ thống kiểm tra socket, chuẩn DDR và nguồn.'
+        }
+        updateGameHint();</script>
+    <c:choose><c:when test="${empty build}"><div class="build-empty text-center p-5"><i class="fas fa-desktop fa-3x text-danger mb-3"></i><h3 class="fw-bold">Bắt đầu cấu hình mới</h3><p class="text-muted mb-4">Đặt tên cho bộ PC để dễ lưu và chia sẻ sau này.</p><form class="d-flex justify-content-center gap-2" method="post" action="${pageContext.request.contextPath}/build-pc"><input class="form-control" style="max-width:330px" name="buildName" maxlength="150" placeholder="VD: PC Gaming 25 triệu" required><button class="btn btn-gear px-4" type="submit"><i class="fas fa-plus me-1"></i>Tạo cấu hình</button></form></div></c:when><c:otherwise>
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4"><div><div class="text-muted small mb-1">CẤU HÌNH ĐANG CHỈNH SỬA</div><h2 class="fw-bold mb-0"><c:out value="${build.buildName}" default="Cấu hình PC mới"/></h2></div><div class="d-flex gap-2 flex-wrap"><form method="post" action="${pageContext.request.contextPath}/build-pc"><input type="hidden" name="buildName" value="Cấu hình PC mới"><button class="btn btn-outline-secondary" type="submit"><i class="fas fa-plus me-1"></i>Build mới</button></form><a class="btn btn-outline-secondary" href="${pageContext.request.contextPath}/recommend-pc"><i class="fas fa-wand-magic-sparkles me-1"></i>Nhờ gợi ý</a><a class="btn btn-outline-secondary" href="${pageContext.request.contextPath}/build-export?buildId=${build.buildId}&format=csv"><i class="fas fa-file-csv me-1"></i>Xuất CSV</a><a class="btn btn-outline-success" href="${pageContext.request.contextPath}/build-export?buildId=${build.buildId}&format=xlsx"><i class="fas fa-file-excel me-1"></i>Xuất XLSX</a>
-<form method="post" action="${pageContext.request.contextPath}/build-pc" class="d-flex gap-1 align-items-center">
-<input type="hidden" name="action" value="saveBuild"><input type="hidden" name="buildId" value="${build.buildId}">
-<input class="form-control form-control-sm" style="width:180px" name="buildName" maxlength="150" value="<c:out value='${build.buildName}'/>" aria-label="Tên cấu hình cần lưu">
-<button class="btn btn-outline-success" type="submit"><i class="fas fa-save me-1"></i>Lưu</button>
-</form>
-<a class="btn btn-outline-primary" href="${pageContext.request.contextPath}/shared-build?token=${build.shareToken}" target="_blank" rel="noopener"><i class="fas fa-share-alt me-1"></i>Chia sẻ</a>
-<form method="post" action="${pageContext.request.contextPath}/build-pc" onsubmit="return confirm('Bạn có chắc muốn xóa cấu hình này?');">
-<input type="hidden" name="action" value="deleteBuild"><input type="hidden" name="buildId" value="${build.buildId}">
-<button class="btn btn-outline-danger" type="submit"><i class="fas fa-trash me-1"></i>Xóa</button>
-</form>
-<form method="post" action="${pageContext.request.contextPath}/build-pc"><input type="hidden" name="action" value="addToCart"><input type="hidden" name="buildId" value="${build.buildId}"><button class="btn btn-gear" type="submit"><i class="fas fa-cart-plus me-1"></i>Bỏ vào giỏ hàng</button></form></div></div>
+                    <form method="post" action="${pageContext.request.contextPath}/build-pc" class="d-flex gap-1 align-items-center">
+                        <input type="hidden" name="action" value="saveBuild"><input type="hidden" name="buildId" value="${build.buildId}">
+                        <input class="form-control form-control-sm" style="width:180px" name="buildName" maxlength="150" value="<c:out value='${build.buildName}'/>" aria-label="Tên cấu hình cần lưu">
+                        <button class="btn btn-outline-success" type="submit"><i class="fas fa-save me-1"></i>Lưu</button>
+                    </form>
+                    <a class="btn btn-outline-primary" href="${pageContext.request.contextPath}/shared-build?token=${build.shareToken}" target="_blank" rel="noopener"><i class="fas fa-share-alt me-1"></i>Chia sẻ</a>
+                    <form method="post" action="${pageContext.request.contextPath}/build-pc" onsubmit="return confirm('Bạn có chắc muốn xóa cấu hình này?');">
+                        <input type="hidden" name="action" value="deleteBuild"><input type="hidden" name="buildId" value="${build.buildId}">
+                        <button class="btn btn-outline-danger" type="submit"><i class="fas fa-trash me-1"></i>Xóa</button>
+                    </form>
+                    <form method="post" action="${pageContext.request.contextPath}/build-pc"><input type="hidden" name="action" value="addToCart"><input type="hidden" name="buildId" value="${build.buildId}"><button class="btn btn-gear" type="submit"><i class="fas fa-cart-plus me-1"></i>Bỏ vào giỏ hàng</button></form></div></div>
             <div class="row g-4"><section class="col-lg-8"><div class="card border-0 shadow-sm rounded-4"><div class="card-body p-3 p-md-4"><div class="d-flex align-items-center justify-content-between border-bottom pb-3 mb-3"><div><h5 class="fw-bold mb-1">Linh kiện cấu hình</h5><span class="small text-muted">Nhấn vào từng ô để tìm và chọn linh kiện.</span></div><span class="badge text-bg-light border text-secondary"><span id="selectedCount">0</span>/7 bắt buộc</span></div><div id="slots" class="row g-3"></div></div></div></section><aside class="col-lg-4"><div class="card border-0 shadow-sm summary-card"><div class="card-body p-4"><div class="d-flex justify-content-between"><span class="text-muted">Tạm tính</span><i class="fas fa-receipt text-danger"></i></div><div id="total" class="summary-total my-2">0 ₫</div><div class="d-flex justify-content-between small text-muted mb-2"><span>Tiến độ lắp ráp</span><span id="progressText">0/7</span></div><div class="progress mb-4"><div id="progressBar" class="progress-bar bg-danger" style="width:0%"></div></div><div id="budgetAnalysis" class="small mb-3"></div><div id="notice" class="alert alert-danger small py-2 d-none" role="alert"></div><div id="compatibility" class="alert alert-info small py-2" role="status">Kiểm tra tương thích sẽ hiện ở đây.</div><div class="border-top pt-3 small text-muted"><p class="mb-2"><i class="fas fa-shield-halved text-success me-2"></i>Giá được kiểm tra lại tại máy chủ</p><div class="mb-3"><div class="fw-semibold text-dark mb-2"><i class="fas fa-calculator text-danger me-2"></i>Tổng chi phí dự kiến</div><select id="assemblyType" class="form-select form-select-sm mb-2" onchange="loadCost()"><option value="NONE">Không đăng ký lắp ráp</option><option value="AT_STORE">Lắp tại cửa hàng (+<fmt:formatNumber value="${assemblyAtStoreFee}" type="number" groupingUsed="true"/> ₫)</option><option value="DELIVER_ASSEMBLED">Lắp sẵn và giao PC (+<fmt:formatNumber value="${assemblyDeliveryFee}" type="number" groupingUsed="true"/> ₫)</option></select><div id="costBreakdown" class="text-muted">Chọn linh kiện để xem chi phí.</div><div class="mt-1"><i class="fas fa-tags text-primary me-1"></i><a href="${pageContext.request.contextPath}/promotion">Xem khuyến mãi</a></div></div><a href="${pageContext.request.contextPath}/assembly/order">Đăng ký dịch vụ lắp ráp</a></div></div></div></aside></div>
             <div id="picker" class="modal fade picker-modal" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable modal-lg"><div class="modal-content border-0 rounded-4"><div class="modal-header"><div><h5 id="dialogTitle" class="modal-title fw-bold">Chọn linh kiện</h5><span class="small text-muted">Chỉ hiển thị sản phẩm đang còn hàng.</span></div><button type="button" class="btn-close" onclick="closePicker()"></button></div><div class="modal-body"><div class="input-group mb-3"><span class="input-group-text bg-white"><i class="fas fa-search"></i></span><input id="search" class="form-control" placeholder="Tìm theo tên linh kiện"><button class="btn btn-gear" type="button" onclick="loadParts()">Tìm kiếm</button></div><div id="partList"></div></div></div></div></div>
             <div id="altModal" class="modal fade picker-modal" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable modal-lg"><div class="modal-content border-0 rounded-4"><div class="modal-header"><div><h5 id="altTitle" class="modal-title fw-bold">Gợi ý thay thế</h5><span id="altCurrent" class="small text-muted"></span></div><button type="button" class="btn-close" onclick="closeAlt()"></button></div><div class="modal-body"><div class="btn-group w-100 mb-3" role="group"><button type="button" class="btn btn-outline-success" data-alt-mode="CHEAPER" onclick="loadAlt('CHEAPER')">Rẻ hơn, hiệu năng tương đương</button><button type="button" class="btn btn-outline-primary" data-alt-mode="STRONGER" onclick="loadAlt('STRONGER')">Mạnh hơn trong ngân sách dư</button><button type="button" class="btn btn-outline-danger" data-alt-mode="FIX" onclick="loadAlt('FIX')">Sửa lỗi tương thích</button></div><div id="altNotice" class="alert alert-danger small py-2 d-none"></div><div id="altList"></div></div></div></div></div>
@@ -166,6 +166,7 @@
             e.textContent = x;
         return e
     }
+    //=============================================================================================================================================
     function render() {
         let root = document.getElementById('slots');
         root.replaceChildren();
@@ -189,7 +190,10 @@
             if (i) {
                 let alt = el('button', 'btn btn-sm btn-outline-primary ms-2', 'Gợi ý thay');
                 alt.type = 'button';
-                alt.onclick = ev => { ev.stopPropagation(); openAlt(s, i); };
+                alt.onclick = ev => {
+                    ev.stopPropagation();
+                    openAlt(s, i);
+                };
                 foot.append(alt);
             }
             if (i) {
@@ -207,6 +211,7 @@
         document.getElementById('progressText').textContent = n + '/7';
         document.getElementById('progressBar').style.width = (n / 7 * 100) + '%'
     }
+    //=============================================================================================================================================
     async function api(u, o) {
         let r = await fetch(u, o), d = await r.json();
         if (!r.ok)
@@ -242,8 +247,9 @@
             box.append(el('div', 'mt-2 border-top pt-2 fw-semibold',
                     'Công suất tiêu thụ dự kiến: ' + c.estimatedSystemWattage + ' W · PSU khuyến nghị: ' + c.recommendedPsuWattage + ' W'));
         }
-        if (!inventoryReady) box.append(el('div', 'mb-1 fw-semibold',
-                'Tồn kho đã thay đổi: một hoặc nhiều linh kiện không đủ số lượng. Hãy thay linh kiện trước khi đặt hàng.'));
+        if (!inventoryReady)
+            box.append(el('div', 'mb-1 fw-semibold',
+                    'Tồn kho đã thay đổi: một hoặc nhiều linh kiện không đủ số lượng. Hãy thay linh kiện trước khi đặt hàng.'));
         if (!errors.length && !missingRequired.length && !warnings.length) {
             box.append(el('div', '', 'Các linh kiện đã chọn tương thích theo thông số hiện có.'));
         }
@@ -263,7 +269,7 @@
         summary.append(el('div', 'fw-semibold', 'Ngân sách: ' + money(d.estimatedBudget)));
         summary.append(el('div', '', (remaining < 0 ? 'Vượt ' : 'Còn ') + money(Math.abs(remaining)) + ' · đã dùng ' + usedPercent + '%'));
         box.append(summary);
-        const names = {1:'CPU',2:'Mainboard',3:'RAM',4:'Card đồ họa',5:'SSD',6:'HDD',7:'Nguồn',8:'Vỏ máy',9:'Tản nhiệt',10:'Màn hình',11:'Phụ kiện'};
+        const names = {1: 'CPU', 2: 'Mainboard', 3: 'RAM', 4: 'Card đồ họa', 5: 'SSD', 6: 'HDD', 7: 'Nguồn', 8: 'Vỏ máy', 9: 'Tản nhiệt', 10: 'Màn hình', 11: 'Phụ kiện'};
         (d.categoryTotals || []).forEach(row => {
             const percent = d.totalPrice > 0 ? Math.round(row.amount / d.totalPrice * 100) : 0;
             const line = el('div', 'd-flex justify-content-between border-bottom py-1');
@@ -277,7 +283,8 @@
         d.items.forEach(x => selected[x.categoryId] = x);
         document.getElementById('total').textContent = money(d.totalPrice);
         showCompatibility(d.compatibility, d.inventoryReady);
-        showBudgetAnalysis(d); loadCost();
+        showBudgetAnalysis(d);
+        loadCost();
         render()
     }
     // UC 93, 129, 130, 165, 166, 167, 169: gợi ý linh kiện thay thế (rẻ hơn / mạnh hơn trong ngân sách dư / sửa lỗi tương thích)
@@ -362,7 +369,8 @@
     // UC 100 + UC 170: tổng chi phí = linh kiện - khuyến mãi - combo + phí lắp ráp (server tính lại từ DB)
     async function loadCost() {
         const box = document.getElementById('costBreakdown');
-        if (!box) return;
+        if (!box)
+            return;
         try {
             const type = document.getElementById('assemblyType').value;
             const c = await api(ctx + '/api/build/cost?buildId=' + buildId + '&assemblyType=' + encodeURIComponent(type));
@@ -373,11 +381,16 @@
                 box.append(r);
             };
             row('Tạm tính linh kiện', money(c.subtotal));
-            if (c.promoDiscount > 0) row('Khuyến mãi sản phẩm', '- ' + money(c.promoDiscount), 'text-success');
-            if (c.comboDiscount > 0) row('Combo' + (c.comboName ? ': ' + c.comboName : ''), '- ' + money(c.comboDiscount), 'text-success');
-            if (c.promoDiscount > 0 || c.comboDiscount > 0) row('Sau khuyến mãi', money(c.afterDiscount));
-            else if (!c.fullBuild) box.append(el('div', 'text-muted fst-italic', 'Chọn đủ CPU, Mainboard, RAM, Nguồn để xét combo trọn bộ PC.'));
-            if (c.assemblyFee > 0) row('Phí lắp ráp', '+ ' + money(c.assemblyFee));
+            if (c.promoDiscount > 0)
+                row('Khuyến mãi sản phẩm', '- ' + money(c.promoDiscount), 'text-success');
+            if (c.comboDiscount > 0)
+                row('Combo' + (c.comboName ? ': ' + c.comboName : ''), '- ' + money(c.comboDiscount), 'text-success');
+            if (c.promoDiscount > 0 || c.comboDiscount > 0)
+                row('Sau khuyến mãi', money(c.afterDiscount));
+            else if (!c.fullBuild)
+                box.append(el('div', 'text-muted fst-italic', 'Chọn đủ CPU, Mainboard, RAM, Nguồn để xét combo trọn bộ PC.'));
+            if (c.assemblyFee > 0)
+                row('Phí lắp ráp', '+ ' + money(c.assemblyFee));
             const t = el('div', 'd-flex justify-content-between border-top mt-2 pt-2 text-danger fs-6');
             t.append(el('strong', '', 'Tổng cộng'), el('strong', '', money(c.total)));
             box.append(t);
@@ -396,7 +409,8 @@
     }
     function openPicker(s) {
         activeSlot = s;
-        if (searchTimer) clearTimeout(searchTimer);
+        if (searchTimer)
+            clearTimeout(searchTimer);
         document.getElementById('dialogTitle').textContent = 'Chọn ' + s.name;
         document.getElementById('search').value = '';
         if (modal)
@@ -418,13 +432,15 @@
         }
     }
     async function loadParts() {
-        if (!activeSlot) return;
+        if (!activeSlot)
+            return;
         const requestSeq = ++partsRequestSeq;
         let l = document.getElementById('partList');
         l.replaceChildren(el('div', 'text-center py-4 text-muted', 'Đang tải linh kiện…'));
         try {
             let d = await api(ctx + '/api/build/parts?categoryId=' + activeSlot.id + '&q=' + encodeURIComponent(document.getElementById('search').value));
-            if (requestSeq !== partsRequestSeq) return;
+            if (requestSeq !== partsRequestSeq)
+                return;
             l.replaceChildren();
             if (!d.items.length) {
                 l.append(el('div', 'text-center py-4 text-muted', 'Chưa có linh kiện phù hợp hoặc còn hàng.'));
@@ -453,7 +469,8 @@
                 l.append(row)
             })
         } catch (e) {
-            if (requestSeq === partsRequestSeq) l.replaceChildren(el('div', 'alert alert-danger mb-0', e.message))
+            if (requestSeq === partsRequestSeq)
+                l.replaceChildren(el('div', 'alert alert-danger mb-0', e.message))
         }
     }
     async function choose(id, q) {
@@ -482,13 +499,18 @@
             modal = new bootstrap.Modal(document.getElementById('picker'));
         const searchInput = document.getElementById('search');
         searchInput.addEventListener('input', () => {
-            if (searchTimer) clearTimeout(searchTimer);
-            searchTimer = setTimeout(() => { searchTimer = null; loadParts(); }, 300);
+            if (searchTimer)
+                clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => {
+                searchTimer = null;
+                loadParts();
+            }, 300);
         });
         searchInput.addEventListener('keydown', e => {
             if (e.key === 'Enter') {
                 e.preventDefault();
-                if (searchTimer) clearTimeout(searchTimer);
+                if (searchTimer)
+                    clearTimeout(searchTimer);
                 searchTimer = null;
                 loadParts()
             }

@@ -240,7 +240,7 @@ public class UserWishlistsDAO {
                 "SELECT bd.build_id, p.part_name, bd.quantity, bd.unit_price "
               + "FROM pc_build_details bd "
               + "JOIN parts p ON bd.part_id = p.part_id "
-              + "WHERE bd.build_id IN (");
+              + "WHERE bd.status = 'ACTIVE' AND bd.build_id IN (");
         for (int i = 0; i < itemsByBuildId.size(); i++) {
             if (i > 0) detailSql.append(',');
             detailSql.append('?');
